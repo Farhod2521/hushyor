@@ -1,0 +1,73 @@
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: hushyor
+      POSTGRES_PASSWORD: hushyor
+      POSTGRES_DB: hushyor
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U hushyor"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  redis:
+    image: redis:7-alpine
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  api:
+    build: ../backend
+    command: >
+      sh -c "alembic upgrade head &&
+             uvicorn app.main:app --reload --host 0.0.0.0 --port 8000"
+    env_file: ../.env
+    environment:
+      DATABASE_URL: postgresql+asyncpg://hushyor:hushyor@db:5432/hushyor
+      REDIS_URL: redis://redis:6379/0
+    ports:
+      - "9000:8000"  # host'da 8000 Hyper-V'ga band (7952-8051), dev'da 9000 ishlatiladi
+    volumes:
+      # Faqat kod mount qilinadi — butun /app ustimizdan yozilsa, image'dagi .venv ko'rinmay qoladi
+      - ../backend/app:/app/app
+      - ../backend/alembic:/app/alembic
+      - ../backend/alembic.ini:/app/alembic.ini
+      - ../backend/tests:/app/tests
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+  worker:
+    build: ../backend
+    command: arq app.workers.settings.WorkerSettings
+    env_file: ../.env
+    environment:
+      DATABASE_URL: postgresql+asyncpg://hushyor:hushyor@db:5432/hushyor
+      REDIS_URL: redis://redis:6379/0
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+  bot:
+    build: ../backend
+    command: python -m app.bot.polling
+    env_file: ../.env
+    environment:
+      DATABASE_URL: postgresql+asyncpg://hushyor:hushyor@db:5432/hushyor
+      REDIS_URL: redis://redis:6379/0
+    profiles: ["dev"]
+    depends_on:
+      api:
+        condition: service_started
+
+volumes:
+  pgdata:

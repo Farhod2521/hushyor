@@ -1,0 +1,64 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# uv
+# uv.lock commit qilinadi
+
+# Node (agar kerak bo'lsa)
+node_modules/
+
+# Flutter / Dart
+mobile/.dart_tool/
+mobile/.flutter-plugins*
+mobile/.packages
+mobile/pubspec.lock
+mobile/build/
+**/generated_plugin_registrant.dart
+*.g.dart
+*.freezed.dart
+*.mocks.dart
+.flutter-plugins-dependencies
+
+# Android
+mobile/android/.gradle/
+mobile/android/local.properties
+mobile/android/key.properties
+**/build/
+*.jks
+*.keystore
+gradle-wrapper.jar
+
+# Firebase / maxfiy fayllar
+google-services.json
+GoogleService-Info.plist
+fcm-*.json
+*fcm-service-account*.json
+
+# Environment
+.env
+.env.*
+!.env.example
+
+# IDE
+.idea/
+.vscode/
+*.iml
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Docker volumes
+infra/pgdata/
+
+# Blocklist data fayllari (yig'iladi, commit qilinmaydi)
+backend/data/
