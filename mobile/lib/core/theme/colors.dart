@@ -38,9 +38,35 @@ abstract final class AppColors {
   /// Faqat "Bloklangan" va "Qulflash" uchun.
   static const Color crimson = Color(0xFFE11D48);
 
+  /// crimson-soft: "Himoya to'liq emas" chip'i, `blocked` status foni.
+  static const Color crimsonSoft = Color(0xFFFDE2E7);
+
   /// Yordamchi matn.
   static const Color muted = Color(0xFF6B6E80);
 
   /// Ingichka chegara.
   static const Color border = Color(0xFFECE9E2);
+
+  // --- Brend (splash / onboarding, rasmlar/1page, 2page) ---
+
+  /// Splash va gradient tugmalarning yorqin ko'ki (gradient boshi).
+  static const Color brandBlue = Color(0xFF1E5BFF);
+
+  /// Gradient oxiri — chuqur ko'k.
+  static const Color brandBlueDeep = Color(0xFF0B35D1);
+
+  /// Onboarding ekran foni — juda och ko'kish oq.
+  static const Color mist = Color(0xFFF1F3FC);
+
+  /// Onboarding fonidagi to'lqin shakllari.
+  static const Color mistWave = Color(0xFFDDE5FB);
+
+  /// Ikkinchi darajali tugma foni (onboarding "Hisobim bor").
+  static const Color periwinkle = Color(0xFFDDE3FA);
+
+  /// Splash progress-bar izi.
+  static const Color whiteTrack = Color(0x40FFFFFF);
+
+  /// Ink'ning yumshoq varianti — subtitle matni.
+  static const Color slate = Color(0xFF4B4F63);
 }
