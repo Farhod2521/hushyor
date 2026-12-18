@@ -11,15 +11,15 @@ class ChildProfile extends Equatable {
   final String id;
   final String name;
 
-  /// Avatar kaliti (8 ta 3D avatar keladi, hozircha emoji): 'boy', 'girl'...
+  /// Avatar kaliti ('boy', 'girl'...). Hozircha ismning bosh harfi ko'rinadi.
   final String avatar;
 
   @override
   List<Object?> get props => [id, name, avatar];
 }
 
-class TopApp extends Equatable {
-  const TopApp({required this.name, required this.minutes});
+class AppUsage extends Equatable {
+  const AppUsage({required this.name, required this.minutes});
 
   final String name;
   final int minutes;
@@ -28,27 +28,92 @@ class TopApp extends Equatable {
   List<Object?> get props => [name, minutes];
 }
 
+/// Bir soat ichidagi ishlatish, daqiqada.
+class HourUsage extends Equatable {
+  const HourUsage({
+    required this.hour,
+    this.social = 0,
+    this.games = 0,
+    this.video = 0,
+  });
+
+  final int hour;
+  final int social;
+  final int games;
+  final int video;
+
+  int get total => social + games + video;
+
+  @override
+  List<Object?> get props => [hour, social, games, video];
+}
+
 /// GET /children/{id}/dashboard javobi.
 class DashboardSummary extends Equatable {
   const DashboardSummary({
-    required this.screenTimeMinutes,
+    required this.hours,
     required this.limitMinutes,
-    required this.topApp,
+    required this.topApps,
     required this.newAlerts,
     required this.protectionOk,
+    this.changePercent,
+    this.sleepPercent,
+    this.protectionPercent = 0,
+    this.lastSeenMinutes,
+    this.batteryPercent,
+    this.place,
+    this.bedtime,
+    this.webFilterOn = false,
+    this.isSample = false,
   });
 
-  final int screenTimeMinutes;
+  final List<HourUsage> hours;
 
   /// null — limit qo'yilmagan.
   final int? limitMinutes;
-  final TopApp? topApp;
+  final List<AppUsage> topApps;
   final int newAlerts;
   final bool protectionOk;
 
+  /// Kechagi kunga nisbatan o'zgarish.
+  final int? changePercent;
+
+  /// Uyqu tartibiga amal qilish, null — tartib yo'q.
+  final int? sleepPercent;
+
+  /// Berilgan ruxsatlar ulushi.
+  final int protectionPercent;
+  final int? lastSeenMinutes;
+  final int? batteryPercent;
+  final String? place;
+  final String? bedtime;
+  final bool webFilterOn;
+
+  /// Namuna ma'lumot: ekranda shunday deb yozib qo'yiladi.
+  final bool isSample;
+
+  int get socialMinutes => hours.fold(0, (s, h) => s + h.social);
+  int get gamesMinutes => hours.fold(0, (s, h) => s + h.games);
+  int get videoMinutes => hours.fold(0, (s, h) => s + h.video);
+  int get screenTimeMinutes => socialMinutes + gamesMinutes + videoMinutes;
+
   @override
-  List<Object?> get props =>
-      [screenTimeMinutes, limitMinutes, topApp, newAlerts, protectionOk];
+  List<Object?> get props => [
+        hours,
+        limitMinutes,
+        topApps,
+        newAlerts,
+        protectionOk,
+        changePercent,
+        sleepPercent,
+        protectionPercent,
+        lastSeenMinutes,
+        batteryPercent,
+        place,
+        bedtime,
+        webFilterOn,
+        isSample,
+      ];
 }
 
 abstract interface class DashboardRepository {

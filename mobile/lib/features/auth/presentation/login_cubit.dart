@@ -14,6 +14,11 @@ class LoginIdle extends LoginState {
   const LoginIdle();
 }
 
+/// /auth/telegram/start javobi kutilmoqda.
+class LoginStarting extends LoginState {
+  const LoginStarting();
+}
+
 class LoginWaiting extends LoginState {
   const LoginWaiting({required this.botUrl});
 
@@ -47,20 +52,20 @@ class LoginCubit extends Cubit<LoginState> {
   Future<void> startLogin() async {
     // client_nonce — faqat ilovada saqlanadi (§9): har urinishda yangi.
     final nonce = _generateNonce();
+    emit(const LoginStarting());
     try {
       final start = await _repo.telegramStart(nonce);
+      if (isClosed) return;
       emit(LoginWaiting(botUrl: start.botUrl));
-      await launchUrl(
-        Uri.parse(start.botUrl),
-        mode: LaunchMode.externalApplication,
-      );
+      await openBot(start.botUrl);
       await _poll(start.loginToken, nonce);
     } on ApiError catch (e) {
-      emit(LoginFailure(code: e.code));
+      if (!isClosed) emit(LoginFailure(code: e.code));
     }
   }
 
-  Future<void> retry() => startLogin();
+  Future<void> openBot(String url) =>
+      launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication);
 
   Future<void> _poll(String loginToken, String nonce) async {
     final deadline = DateTime.now().add(_maxWait);
@@ -74,11 +79,13 @@ class LoginCubit extends Cubit<LoginState> {
           loginToken: loginToken,
           clientNonce: nonce,
         );
+        if (isClosed) return;
         if (result is AuthPollConfirmed) {
           emit(LoginSuccess(user: result.user));
           return;
         }
       } on ApiError catch (e) {
+        if (isClosed) return;
         if (e.code == 'LOGIN_TOKEN_INVALID') {
           emit(const LoginExpired());
           return;

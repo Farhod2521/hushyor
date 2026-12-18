@@ -69,4 +69,21 @@ abstract final class AppColors {
 
   /// Ink'ning yumshoq varianti — subtitle matni.
   static const Color slate = Color(0xFF4B4F63);
+
+  // --- iOS uslubidagi oq kartalar (bosh sahifa) ---
+
+  /// mist fonidagi ingichka chiziqlar, grafik to'ri, bo'sh izlar.
+  static const Color hairline = Color(0xFFE6E9F4);
+
+  /// Segment boshqaruvi foni.
+  static const Color segment = Color(0xFFE3E6F1);
+
+  /// Grafik kategoriyalari: ijtimoiy tarmoq, o'yin, video.
+  static const Color chartSocial = Color(0xFF2460FF);
+  static const Color chartGames = Color(0xFF0FB5C9);
+  static const Color chartVideo = Color(0xFFF98A0C);
+
+  /// Himoya halqasi va qalqoni.
+  static const Color green = Color(0xFF2FB463);
+  static const Color greenSoft = Color(0xFFE9F8EF);
 }

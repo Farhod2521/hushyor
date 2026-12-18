@@ -1,12 +1,19 @@
 // Telegram orqali kirish ekrani (HUSHYOR.md §13.7.4, §9).
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 
 import 'package:hushyor/core/theme/colors.dart';
 import 'package:hushyor/core/theme/spacing.dart';
 import 'package:hushyor/core/theme/typography.dart';
+import 'package:hushyor/core/widgets/bento_card.dart';
+import 'package:hushyor/core/widgets/empty_state.dart';
 import 'package:hushyor/core/widgets/h_button.dart';
+import 'package:hushyor/core/widgets/icon_badge.dart';
+import 'package:hushyor/core/widgets/pressable.dart';
+import 'package:hushyor/core/widgets/soft_background.dart';
 import 'package:hushyor/features/auth/data/auth_repository.dart';
 import 'package:hushyor/features/auth/presentation/login_cubit.dart';
 
@@ -27,81 +34,245 @@ class _LoginView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(),
-      body: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.all(AppSpacing.xxl),
-          child: BlocConsumer<LoginCubit, LoginState>(
-            listener: (context, state) {
-              if (state is LoginSuccess) context.go('/home');
-            },
-            builder: (context, state) {
-              return Column(
-                children: [
-                  const Spacer(),
-                  Container(
-                    width: 140,
-                    height: 140,
-                    decoration: const BoxDecoration(
-                      color: AppColors.lavender,
-                      shape: BoxShape.circle,
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: SystemUiOverlayStyle.dark,
+      child: Scaffold(
+        body: SoftBackground(
+          child: SafeArea(
+            minimum: const EdgeInsets.only(bottom: AppSpacing.lg),
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(
+                AppSpacing.xl,
+                AppSpacing.md,
+                AppSpacing.xl,
+                0,
+              ),
+              child: BlocConsumer<LoginCubit, LoginState>(
+                listener: (context, state) {
+                  if (state is LoginSuccess) context.go('/home');
+                },
+                builder: (context, state) => Column(
+                  children: [
+                    const Align(
+                      alignment: Alignment.centerLeft,
+                      child: RoundBackButton(fallback: '/onboarding'),
                     ),
-                    child: const Icon(Icons.send_rounded,
-                        size: 60, color: AppColors.cobalt),
-                  ),
-                  const SizedBox(height: AppSpacing.xxl),
-                  const Text('Telegram orqali kiring', style: AppTypography.h1),
-                  const SizedBox(height: AppSpacing.md),
-                  const Text(
-                    "Parol kerak emas. Telegram'da botni oching\n"
-                    'va raqamingizni yuboring',
-                    textAlign: TextAlign.center,
-                    style: AppTypography.body,
-                  ),
-                  const Spacer(),
-                  switch (state) {
-                    LoginIdle() => HButton(
-                        label: 'Telegram orqali kirish',
-                        onPressed: () =>
-                            context.read<LoginCubit>().startLogin(),
-                      ),
-                    LoginWaiting() => const Column(
-                        children: [
-                          CircularProgressIndicator(),
-                          SizedBox(height: AppSpacing.lg),
-                          Text('Tasdiqlanmoqda…', style: AppTypography.body),
-                        ],
-                      ),
-                    LoginExpired() => HButton(
-                        label: 'Qayta urinish',
-                        variant: HButtonVariant.secondary,
-                        onPressed: () =>
-                            context.read<LoginCubit>().retry(),
-                      ),
-                    LoginSuccess() =>
-                      const Text('✅ Muvaffaqiyatli!', style: AppTypography.h3),
-                    LoginFailure() => Column(
-                        children: [
-                          HButton(
-                            label: 'Telegram orqali kirish',
-                            onPressed: () =>
-                                context.read<LoginCubit>().startLogin(),
+                    Expanded(
+                      child: Center(
+                        child: SingleChildScrollView(
+                          clipBehavior: Clip.none,
+                          child: Column(
+                            children: [
+                              const Reveal(
+                                child: OrbitArt(
+                                  icon: CupertinoIcons.paperplane_fill,
+                                  tone: BadgeTone.telegram,
+                                  size: 200,
+                                ),
+                              ),
+                              const SizedBox(height: AppSpacing.xxl),
+                              Reveal(
+                                order: 1,
+                                child: Text(
+                                  'Telegram orqali kiring',
+                                  textAlign: TextAlign.center,
+                                  style: AppTypography.h1.copyWith(
+                                    fontSize: 29,
+                                    fontWeight: FontWeight.w800,
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(height: AppSpacing.sm),
+                              Reveal(
+                                order: 2,
+                                child: Text(
+                                  'Parol kerak emas, bir daqiqada tayyor.',
+                                  textAlign: TextAlign.center,
+                                  style: AppTypography.body
+                                      .copyWith(color: AppColors.slate),
+                                ),
+                              ),
+                              const SizedBox(height: AppSpacing.xxl),
+                              const Reveal(order: 3, child: _Steps()),
+                            ],
                           ),
-                          const SizedBox(height: AppSpacing.md),
-                          Text(
-                            'Xatolik: ${state.code}',
-                            style: AppTypography.bodySmall
-                                .copyWith(color: AppColors.crimson),
-                          ),
-                        ],
+                        ),
                       ),
-                  },
-                ],
-              );
-            },
+                    ),
+                    const SizedBox(height: AppSpacing.lg),
+                    _Actions(state: state),
+                  ],
+                ),
+              ),
+            ),
           ),
         ),
+      ),
+    );
+  }
+}
+
+class _Steps extends StatelessWidget {
+  const _Steps();
+
+  static const _items = [
+    'Telegram’da botimiz ochiladi',
+    'Telefon raqamingizni yuborasiz',
+    'Ilovaga qaytasiz, tayyor',
+  ];
+
+  @override
+  Widget build(BuildContext context) {
+    return BentoCard(
+      padding: const EdgeInsets.symmetric(
+        horizontal: AppSpacing.xl,
+        vertical: AppSpacing.sm,
+      ),
+      child: Column(
+        children: [
+          for (final (i, t) in _items.indexed) ...[
+            if (i > 0)
+              const Padding(
+                padding: EdgeInsets.only(left: 46),
+                child: Divider(height: 1, color: AppColors.hairline),
+              ),
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 13),
+              child: Row(
+                children: [
+                  Container(
+                    width: 30,
+                    height: 30,
+                    alignment: Alignment.center,
+                    decoration: const BoxDecoration(
+                      color: AppColors.periwinkle,
+                      shape: BoxShape.circle,
+                    ),
+                    child: Text(
+                      '${i + 1}',
+                      style: AppTypography.bodySmall.copyWith(
+                        height: 1.2,
+                        color: AppColors.brandBlueDeep,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: AppSpacing.lg),
+                  Expanded(
+                    child: Text(
+                      t,
+                      style: AppTypography.bodySmall
+                          .copyWith(fontWeight: FontWeight.w500),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+class _Actions extends StatelessWidget {
+  const _Actions({required this.state});
+
+  final LoginState state;
+
+  @override
+  Widget build(BuildContext context) {
+    final cubit = context.read<LoginCubit>();
+    final s = state;
+    Widget start(String label, {bool loading = false}) => HButton(
+          label: label,
+          icon: CupertinoIcons.paperplane_fill,
+          loading: loading,
+          onPressed: cubit.startLogin,
+        );
+
+    return switch (s) {
+      LoginIdle() => start('Telegram orqali kirish'),
+      LoginStarting() => start('Telegram orqali kirish', loading: true),
+      LoginWaiting() => Column(
+          children: [
+            const _Note(
+              icon: CupertinoActivityIndicator(color: AppColors.brandBlue),
+              text: 'Telegram’da tasdiqlashingizni kutyapmiz…',
+            ),
+            const SizedBox(height: AppSpacing.md),
+            HButton(
+              label: 'Telegram’ni qayta ochish',
+              variant: HButtonVariant.secondary,
+              onPressed: () => cubit.openBot(s.botUrl),
+            ),
+          ],
+        ),
+      LoginExpired() => Column(
+          children: [
+            const _Note(
+              icon: Icon(
+                CupertinoIcons.clock_fill,
+                color: AppColors.chartVideo,
+                size: 20,
+              ),
+              text: 'Havola muddati tugadi. Yangisini oching.',
+            ),
+            const SizedBox(height: AppSpacing.md),
+            start('Qayta urinish'),
+          ],
+        ),
+      LoginFailure(:final code) => Column(
+          children: [
+            _Note(
+              icon: const Icon(
+                CupertinoIcons.exclamationmark_circle_fill,
+                color: AppColors.crimson,
+                size: 20,
+              ),
+              text: code == 'NETWORK_ERROR'
+                  ? 'Serverga ulanib bo‘lmadi. Internetni tekshiring.'
+                  : 'Kirib bo‘lmadi. Qayta urinib ko‘ring.',
+            ),
+            const SizedBox(height: AppSpacing.md),
+            start('Qayta urinish'),
+          ],
+        ),
+      LoginSuccess() => const _Note(
+          icon: Icon(
+            CupertinoIcons.checkmark_circle_fill,
+            color: AppColors.green,
+            size: 22,
+          ),
+          text: 'Tasdiqlandi',
+        ),
+    };
+  }
+}
+
+class _Note extends StatelessWidget {
+  const _Note({required this.icon, required this.text});
+
+  final Widget icon;
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      liveRegion: true,
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          icon,
+          const SizedBox(width: 10),
+          Flexible(
+            child: Text(
+              text,
+              style: AppTypography.bodySmall
+                  .copyWith(fontWeight: FontWeight.w500),
+            ),
+          ),
+        ],
       ),
     );
   }

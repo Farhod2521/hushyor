@@ -1,81 +1,95 @@
-// StatRing — doira progress, kobalt karta ustida oq (HUSHYOR.md §13.4).
+// StatRings — ichma-ich joylashgan doira progresslar (HUSHYOR.md §13.4).
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
 import 'package:hushyor/core/theme/colors.dart';
-import 'package:hushyor/core/theme/typography.dart';
 
-class StatRing extends StatelessWidget {
-  const StatRing({
-    required this.value,
-    required this.label,
-    this.size = 108,
-    this.strokeWidth = 12,
+class RingData {
+  const RingData({required this.value, required this.color});
+
+  /// 0..1 ulush (1 dan oshsa halqa to'la chiziladi).
+  final double value;
+  final Color color;
+}
+
+class StatRings extends StatelessWidget {
+  const StatRings({
+    required this.rings,
+    this.child,
+    this.size = 128,
     super.key,
   });
 
-  /// 0..1 oralig'ida. 1 dan oshsa — limit oshgan (halqa to'la, coral).
-  final double value;
-  final String label;
+  /// Tashqaridan ichkariga.
+  final List<RingData> rings;
+  final Widget? child;
   final double size;
-  final double strokeWidth;
 
   @override
   Widget build(BuildContext context) {
     return TweenAnimationBuilder<double>(
-      tween: Tween(begin: 0, end: value),
-      duration: const Duration(milliseconds: 900),
+      key: ValueKey([for (final r in rings) r.value].join('/')),
+      tween: Tween(begin: 0, end: 1),
+      duration: const Duration(milliseconds: 1000),
       curve: Curves.easeOutCubic,
-      builder: (context, v, _) => SizedBox.square(
+      builder: (context, t, child) => SizedBox.square(
         dimension: size,
         child: CustomPaint(
-          painter: _RingPainter(value: v, strokeWidth: strokeWidth),
-          child: Center(
-            child: Text(
-              label,
-              style: AppTypography.h3.copyWith(
-                color: AppColors.white,
-                fontWeight: FontWeight.w800,
-              ),
-            ),
-          ),
+          painter: _RingsPainter(rings, t),
+          child: Center(child: child),
         ),
       ),
+      child: child,
     );
   }
 }
 
-class _RingPainter extends CustomPainter {
-  const _RingPainter({required this.value, required this.strokeWidth});
+class _RingsPainter extends CustomPainter {
+  const _RingsPainter(this.rings, this.t);
 
-  final double value;
-  final double strokeWidth;
+  final List<RingData> rings;
+  final double t;
+
+  static const double _stroke = 12;
+  static const double _gap = 3;
 
   @override
   void paint(Canvas canvas, Size size) {
-    final rect = Offset.zero & size;
-    final arcRect = rect.deflate(strokeWidth / 2);
-    final track = Paint()
-      ..color = AppColors.cobaltDeep
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = strokeWidth;
-    canvas.drawArc(arcRect, 0, math.pi * 2, false, track);
+    final c = size.center(Offset.zero);
+    for (final (i, ring) in rings.indexed) {
+      final r = size.width / 2 - _stroke / 2 - i * (_stroke + _gap);
+      final rect = Rect.fromCircle(center: c, radius: r);
+      Paint line() => Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = _stroke
+        ..strokeCap = StrokeCap.round;
 
-    final progress = Paint()
-      ..color = value > 1 ? AppColors.coral : AppColors.white
-      ..style = PaintingStyle.stroke
-      ..strokeCap = StrokeCap.round
-      ..strokeWidth = strokeWidth;
-    canvas.drawArc(
-      arcRect,
-      -math.pi / 2,
-      math.pi * 2 * value.clamp(0, 1),
-      false,
-      progress,
-    );
+      canvas.drawCircle(
+        c,
+        r,
+        line()..color = ring.color.withValues(alpha: 0.18),
+      );
+      final v = ring.value.clamp(0.0, 1.0) * t;
+      if (v <= 0) continue;
+      canvas.drawArc(
+        rect,
+        -math.pi / 2,
+        math.pi * 2 * v,
+        false,
+        line()
+          ..shader = LinearGradient(
+            begin: Alignment.topRight,
+            end: Alignment.bottomLeft,
+            colors: [
+              Color.lerp(ring.color, AppColors.white, 0.25)!,
+              ring.color,
+            ],
+          ).createShader(rect),
+      );
+    }
   }
 
   @override
-  bool shouldRepaint(_RingPainter old) => old.value != value;
+  bool shouldRepaint(_RingsPainter old) => old.t != t || old.rings != rings;
 }

@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="uz"><head><meta charset="utf-8"><title>Hushyor: bosh sahifa variantlari</title>
+<style>
+@font-face{font-family:I;src:url(../../mobile/assets/fonts/Inter-Regular.ttf);font-weight:400}
+@font-face{font-family:I;src:url(../../mobile/assets/fonts/Inter-Medium.ttf);font-weight:500}
+@font-face{font-family:I;src:url(../../mobile/assets/fonts/Inter-SemiBold.ttf);font-weight:600}
+@font-face{font-family:I;src:url(../../mobile/assets/fonts/Inter-Bold.ttf);font-weight:700}
+@font-face{font-family:D;src:url(../../mobile/assets/fonts/InterDisplay-SemiBold.ttf);font-weight:600}
+@font-face{font-family:D;src:url(../../mobile/assets/fonts/InterDisplay-Bold.ttf);font-weight:700}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font:400 14px/1.35 I;display:flex;gap:36px;padding:36px;background:#d9dce3;width:max-content}
+.p{width:390px;height:844px;position:relative;overflow:hidden;border-radius:44px;display:flex;flex-direction:column}
+.r{display:flex;align-items:center}.b{justify-content:space-between}.g{flex:1;min-width:0}
+h1,h2,.n{font-family:D;letter-spacing:-.025em;font-weight:700}
+svg.i{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none;display:block}
+.sb{height:46px;padding:16px 28px 0;display:flex;justify-content:space-between;font-weight:600;font-size:14px;flex:none}
+.sb svg{height:12px;width:52px}
+.av{border-radius:50%;display:grid;place-items:center;font-weight:600;flex:none}
+.app{width:36px;height:36px;border-radius:9px;flex:none;display:block}
+.tab{position:absolute;left:0;right:0;bottom:0;height:78px;padding:11px 14px 0;display:flex;justify-content:space-around;font-size:11px;font-weight:500}
+.tab div{display:flex;flex-direction:column;align-items:center;gap:4px;width:84px}
+/* A */
+.A{background:#F3F5F9;color:#0D1526}
+.A .top{background:#1440D8;color:#fff;height:376px;position:absolute;inset:0 0 auto;overflow:hidden}
+.A .in{position:relative;display:flex;flex-direction:column;height:100%}
+.A .act{display:flex;justify-content:space-between;padding:24px 26px 0;color:#fff;font-size:12px;font-weight:500;text-align:center}
+.A .act i{display:grid;place-items:center;width:52px;height:52px;border-radius:17px;background:#ffffff24;margin:0 auto 7px}
+.A .card{background:#fff;border-radius:22px;margin:0 16px;padding:17px 18px;box-shadow:0 6px 22px #0d15260f}
+/* B */
+.B{background:#FBF8F3;color:#1C2A24}
+.B .m{color:#75807A}.B .ln{border-top:1px solid #E7E1D6}
+/* C */
+.C{background:#F7F1EE;color:#2B0F1B}
+.C .k{border-radius:26px;padding:17px;position:relative;overflow:hidden}
+/* E */
+.E{background:#F2F4F7;color:#17223A}
+.E .card{background:#fff;border-radius:22px;margin:0 16px 12px;padding:16px;box-shadow:0 4px 16px #17223a0d}
+.pill{border-radius:99px;padding:5px 11px;font-size:12px;font-weight:600;display:inline-block;white-space:nowrap}
+</style></head><body><script>
+const P={bell:'<path d="M6 9a6 6 0 0 1 12 0c0 6 2.5 7 2.5 7h-17S6 15 6 9M10 20a2.2 2.2 0 0 0 4 0"/>',home:'<path d="M4 10.5 12 4l8 6.5V20h-5.5v-5.5h-5V20H4z"/>',grid:'<rect x="4" y="4" width="6.5" height="6.5" rx="1.8"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.8"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.8"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.8"/>',user:'<circle cx="12" cy="8" r="4"/><path d="M4.5 20.5c.8-4 3.700-6 7.500-6s6.700 2 7.500 6"/>',lock:'<rect x="5" y="10.500" width="14" height="10" rx="2.500"/><path d="M8 10.500V7.500a4 4 0 0 1 8 0v3"/>',moon:'<path d="M20 14.500A8.500 8.500 0 0 1 9.500 4 8.500 8.500 0 1 0 20 14.500z"/>',globe:'<circle cx="12" cy="12" r="8.500"/><path d="M3.500 12h17M12 3.500c5 5 5 12 0 17M12 3.500c-5 5-5 12 0 17"/>',plus:'<path d="M12 5v14M5 12h14"/>',clock:'<circle cx="12" cy="12" r="8.500"/><path d="M12 7.500V12l3 2"/>',down:'<path d="m7 10 5 5 5-5"/>',right:'<path d="m9.500 6 6 6-6 6"/>',shield:'<path d="M12 3.500 19 6v5.500c0 4.500-3 7.500-7 9-4-1.500-7-4.500-7-9V6z"/><path d="m9 12 2.200 2.200L15.200 10"/>',bat:'<rect x="3" y="8" width="16" height="9" rx="2.500"/><path d="M21.500 11v3M6 11v3M9 11v3M12 11v3"/>',dl:'<path d="M12 4v11M7.500 11l4.500 4.500L16.500 11M5 20h14"/>',ban:'<circle cx="12" cy="12" r="8.500"/><path d="m6 6 12 12"/>'};
+const i=(n,s='')=>`<svg class="i" style="${s}" viewBox="0 0 24 24">${P[n]}</svg>`;
+const sb=c=>`<div class="sb" style="color:${c}"><span>10:24</span><svg viewBox="0 0 52 12" fill="${c}"><rect x="0" y="7" width="3" height="5" rx="1"/><rect x="5" y="4.500" width="3" height="7.500" rx="1"/><rect x="10" y="2" width="3" height="10" rx="1"/><rect x="15" y="0" width="3" height="12" rx="1"/><rect x="26" y=".75" width="21" height="10.500" rx="3" fill="none" stroke="${c}"/><rect x="28" y="2.750" width="14" height="6.500" rx="1.500"/><rect x="48.500" y="4" width="2" height="4" rx="1"/></svg></div>`;
+let id=0;const app=n=>{const g='g'+id++;return n=='ig'?`<svg class="app" viewBox="0 0 36 36"><defs><linearGradient id="${g}" x1="0" y1="1" x2="1" y2="0"><stop stop-color="#FEC053"/><stop offset=".4" stop-color="#F2203E"/><stop offset=".7" stop-color="#B729A8"/><stop offset="1" stop-color="#5342D6"/></linearGradient></defs><rect width="36" height="36" fill="url(#${g})"/><g fill="none" stroke="#fff" stroke-width="2.400"><rect x="8" y="8" width="20" height="20" rx="6"/><circle cx="18" cy="18" r="4.700"/></g><circle cx="23.700" cy="12.300" r="1.400" fill="#fff"/></svg>`:n=='yt'?`<svg class="app" viewBox="0 0 36 36"><rect width="36" height="36" fill="#F00"/><path d="M14 11.500v13l11-6.500z" fill="#fff"/></svg>`:n=='tg'?`<svg class="app" viewBox="0 0 36 36"><rect width="36" height="36" fill="#2AA1DE"/><path d="M7.500 17.700 27.500 10l-3.300 16.500-6.200-4.700-3 3-.6-5 9-7.300-11 6.500z" fill="#fff"/></svg>`:`<svg class="app" viewBox="0 0 36 36"><rect width="36" height="36" fill="#23262E"/><path d="m13 8.500 14.500 4L23.500 27 9 23z" fill="#fff"/><path d="m17 15.500 4 1.100-1.100 4-4-1.100z" fill="#23262E"/></svg>`};
+const av=(l,s,bg,c)=>`<div class="av" style="width:${s}px;height:${s}px;background:${bg};color:${c};font-size:${s*.42}px">${l}</div>`;
+const tab=(bg,on,off,line)=>`<div class="tab" style="background:${bg};color:${off};border-top:1px solid ${line}">${[['home','Bosh sahifa'],['bell','Signallar'],['grid','Ilovalar'],['user','Profil']].map(([a,b],k)=>`<div style="${k?'':`color:${on};font-weight:600`}">${i(a)}${b}</div>`).join('')}</div>`;
+const row=(a,n,t,bar,w,line)=>`<div class="r" style="gap:13px;padding:10px 0;${line||''}">${app(a)}<div class="g"><div class="r b" style="font-weight:500;font-size:15px"><span>${n}</span><span style="font-weight:600">${t}</span></div><div style="height:4px;border-radius:4px;background:#e9ecf2;margin-top:7px"><div style="height:4px;border-radius:4px;width:${w}%;background:${bar}"></div></div></div></div>`;
+
+// ---------- A: bank ilovasi uslubi
+const wk=[['Sha',150],['Yak',195],['Du',118],['Se',142],['Cho',171],['Pay',165],['Bugun',135]];
+const A=`<div class="p A"><div class="top"><svg width="390" height="376" style="position:absolute" fill="none" stroke="#fff" stroke-opacity=".09">${[...Array(11)].map((_,k)=>`<path d="M${120+k*26} -20C${250+k*26} 90 ${110+k*26} 230 ${300+k*26} 400"/>`).join('')}</svg></div><div class="in">${sb('#fff')}
+<div class="r b" style="padding:10px 22px 0;color:#fff"><div class="r" style="gap:11px">${av('A',40,'#12B8A6','#fff')}<div><div class="r" style="font-weight:600;font-size:17px;gap:3px">Ali ${i('down','width:18px')}</div><div style="font-size:12.5px;opacity:.8">Himoya faol, batareya 76%</div></div></div><div style="position:relative">${i('bell','width:25px;height:25px')}<b style="position:absolute;top:-6px;right:-7px;background:#12B8A6;border-radius:9px;font-size:11px;line-height:17px;min-width:17px;text-align:center">3</b></div></div>
+<div style="padding:24px 22px 0;color:#fff"><div style="font-size:14px;opacity:.85">Bugungi ekran vaqti</div><div class="r b" style="align-items:flex-end"><div class="n" style="font-size:50px;line-height:1.15">2 s 15 daq</div></div>
+<div style="display:flex;gap:3px;height:8px;margin:13px 0 9px"><div style="flex:75;background:#fff;border-radius:8px 2px 2px 8px"></div><div style="flex:60;background:#5FE0D2;border-radius:2px"></div><div style="flex:45;background:#ffffff30;border-radius:2px 8px 8px 2px"></div></div>
+<div class="r b" style="font-size:12.5px"><span class="r" style="gap:13px"><span>● Tarmoqlar 1 s 15</span><span style="color:#8BEBDF">● Video va o‘yin 1 s</span></span><b style="font-weight:600">45 daq qoldi</b></div></div>
+<div class="act">${[['lock','Qulflash'],['plus','Vaqt berish'],['moon','Kun tartibi'],['globe','Sayt filtri']].map(([a,b])=>`<div><i>${i(a)}</i>${b}</div>`).join('')}</div>
+<div class="card" style="margin-top:22px"><div class="r b"><b class="n" style="font-size:17px">Hafta</b><span style="font-size:13px;color:#5d6780">o‘rtacha 2 s 34 daq</span></div>
+<svg width="322" height="136" style="margin-top:8px;display:block"><line x1="0" x2="322" y1="27" y2="27" stroke="#9AA5BF" stroke-dasharray="4 4"/><text x="322" y="20" font-size="11" text-anchor="end" fill="#5d6780">Limit 3 soat</text>${wk.map(([d,m],k)=>{const h=m/180*83,x=k*46+8;return`<rect x="${x}" y="${110-h}" width="30" height="${h}" rx="7" fill="${k==6?'#1440D8':m>180?'#12B8A6':'#CFDAFB'}"/><text x="${x+15}" y="129" font-size="11.500" text-anchor="middle" font-weight="${k==6?600:400}" fill="${k==6?'#0D1526':'#5d6780'}">${d}</text>`}).join('')}<text x="${46+23}" y="11" font-size="11" font-weight="600" text-anchor="middle" fill="#0B7F73"></text></svg></div>
+<div class="card" style="margin-top:12px;padding-bottom:90px">${row('ig','Instagram','55 daq','#1440D8',90)}${row('yt','YouTube','40 daq','#1440D8',66)}${row('tg','Telegram','20 daq','#1440D8',33)}</div></div>${tab('#fffffff5','#1440D8','#6a7489','#E7EAF1')}</div>`;
+
+// ---------- B: kun hikoyasi
+const X=h=>74+(h-8)/14*274;const seg=[['ig','Instagram',[[9.3,9.7],[13,13.6],[16,16.7],[19.2,19.5]]],['yt','YouTube',[[12.2,12.5],[15,15.6],[18,18.3]]],['tg','Telegram',[[8.2,8.4],[14.2,14.4],[17.2,17.5]]]];
+const B=`<div class="p B">${sb('#1C2A24')}
+<div class="r b" style="padding:8px 22px 0"><div class="r" style="gap:8px"><span class="pill" style="background:#17493A;color:#fff;padding:8px 16px;font-size:14px">Ali</span><span class="pill m" style="padding:8px 12px;font-size:14px">Malika</span><span class="m">${i('plus','width:19px')}</span></div><div class="r" style="gap:16px">${i('bell')}${av('N',36,'#DFE8E1','#17493A')}</div></div>
+<div style="padding:22px 22px 0"><div class="m" style="font-size:13px">Juma, 18-dekabr</div>
+<h1 style="font-size:31px;line-height:1.2;margin-top:6px;font-weight:600">Ali bugun telefonda <span style="color:#C4532A">2 soat 15 daqiqa</span> o‘tkazdi. Yana <span style="color:#17493A">45 daqiqa</span> bor.</h1></div>
+<div class="r" style="margin:18px 16px 0;background:#17493A;color:#fff;border-radius:20px;padding:15px 16px;gap:13px">${i('clock','width:26px;height:26px')}<div class="g"><b style="font-weight:600;font-size:15px">Yana 30 daqiqa</b><div style="font-size:12.500px;opacity:.8">Ali YouTube uchun so‘radi</div></div><span class="pill" style="background:#ffffff1f;padding:9px 12px">Yo‘q</span><span class="pill" style="background:#fff;color:#17493A;padding:9px 14px;margin-left:-5px">Berish</span></div>
+<div style="padding:22px 22px 0"><div class="r b"><h2 style="font-size:18px">Kun qanday o‘tdi</h2><span class="m" style="font-size:13px">limit 3 soat</span></div></div>
+<svg width="390" height="168" style="flex:none"><rect x="${X(8.5)}" y="14" width="${X(13)-X(8.5)}" height="126" fill="#E6EDE5" rx="8"/><text x="${X(10.750)}" y="29" font-size="11" text-anchor="middle" fill="#3F6B58" font-weight="500">Dars vaqti</text>${[8,12,16,20].map(h=>`<line x1="${X(h)}" x2="${X(h)}" y1="14" y2="140" stroke="#E0D9CC"/><text x="${X(h)}" y="158" font-size="11.500" text-anchor="middle" fill="#75807A">${String(h).padStart(2,'0')}:00</text>`).join('')}${seg.map(([a,n,s],k)=>{const y=52+k*34;return`<line x1="${X(8)}" x2="${X(22)}" y1="${y}" y2="${y}" stroke="#DDD5C7"/>${s.map(([p,q])=>`<rect x="${X(p)}" y="${y-8}" width="${Math.max(6,X(q)-X(p))}" height="16" rx="5" fill="${p<13&&p>8.5?'#C4532A':'#17493A'}"/>`).join('')}`}).join('')}</svg>
+<div style="position:relative;height:0">${seg.map(([a],k)=>`<div style="position:absolute;left:24px;top:${52+k*34-168-13}px;transform:scale(.74);transform-origin:0 0">${app(a)}</div>`).join('')}</div>
+<div style="padding:12px 22px 0"><h2 style="font-size:18px;margin-bottom:4px">Voqealar</h2>${[['15:40','dl','Roblox o‘rnatildi','Ruxsat kerak'],['13:05','ban','Qimor sayti bloklandi','Avtomatik'],['09:20','clock','Darsda Instagram ochildi','22 daqiqa']].map(([t,c,a,b],k)=>`<div class="r ${k?'ln':''}" style="padding:10px 0;gap:12px"><span class="m" style="width:40px;font-size:13px">${t}</span><span style="color:${k==1?'#17493A':'#C4532A'}">${i(c,'width:20px')}</span><span class="g" style="font-weight:500">${a}</span><span class="m" style="font-size:12.500px">${b}</span></div>`).join('')}</div>
+${tab('#FBF8F3','#17493A','#75807A','#E7E1D6')}</div>`;
+
+// ---------- C: rang bloklari
+const H=[2,4,6,7,8,12,15,17,19,15,10,7,7,4,2];
+const C=`<div class="p C">${sb('#2B0F1B')}
+<div class="r b" style="padding:8px 20px 0"><div><div style="font-size:13px;color:#8A6B74">Salom, Nodira</div><div class="r n" style="font-size:27px;gap:4px;line-height:1.2">Ali ${i('down')}</div></div><div class="r" style="gap:-8px">${av('A',42,'#6B1437','#fff')}<div style="margin-left:-10px;border:3px solid #F7F1EE;border-radius:50%">${av('M',38,'#F1C9BF','#6B1437')}</div></div></div>
+<div style="display:grid;grid-template-columns:1.28fr 1fr;grid-template-rows:118px 118px;gap:10px;padding:16px 16px 0">
+<div class="k" style="grid-row:span 2;background:#8F3557;color:#fff"><svg viewBox="0 0 200 246" preserveAspectRatio="none" style="position:absolute;inset:0;width:100%;height:100%"><path d="M0 62C40 46 70 50 100 62S165 78 200 60V246H0z" fill="#6B1437"/></svg><div style="position:relative;height:100%;display:flex;flex-direction:column"><div class="r b" style="font-size:13px"><span>Limit 3 soat</span><span>75%</span></div><div style="flex:1"></div><div style="font-size:13px;opacity:.85">Bugun ishlatdi</div><div class="n" style="font-size:40px;line-height:1.1">2 s 15</div><div style="margin-top:9px"><span class="pill" style="background:#F1C9BF;color:#6B1437">45 daq qoldi</span></div></div></div>
+<div class="k" style="background:#F1C9BF"><div class="r b">${i('bell')}${i('right','width:18px')}</div><div class="n" style="font-size:30px;line-height:1;margin-top:15px">3</div><div style="font-size:13px;margin-top:2px">yangi signal</div></div>
+<div class="k" style="background:#fff"><div class="r b">${i('shield')}<span style="font-size:13px;color:#8A6B74">76%</span></div><div class="n" style="font-size:19px;margin-top:17px;line-height:1.1">Himoya faol</div><div style="font-size:12.500px;color:#8A6B74;margin-top:2px">2 daqiqa oldin</div></div></div>
+<div class="k" style="background:#fff;margin:10px 16px 0"><div class="r b"><b class="n" style="font-size:17px">Soatlar bo‘yicha</b><span style="font-size:13px;color:#8A6B74">eng ko‘pi 16:00 da</span></div><svg width="324" height="104" style="margin-top:10px;display:block">${H.map((m,k)=>{const h=m/19*78,x=k*21.8;return`<rect x="${x}" y="${82-h}" width="15" height="${h}" rx="4.500" fill="${k==8?'#6B1437':'#EBC0B5'}"/>${k%4==0?`<text x="${x+7.5}" y="100" font-size="11.500" text-anchor="middle" fill="#8A6B74">${String(8+k).padStart(2,'0')}</text>`:''}`}).join('')}</svg></div>
+<div style="display:grid;grid-template-columns:repeat(3,1fr);gap:10px;padding:10px 16px 0">${[['ig','Instagram','55'],['yt','YouTube','40'],['tg','Telegram','20']].map(([a,n,t])=>`<div class="k" style="background:#fff;padding:13px;border-radius:22px">${app(a)}<div style="font-size:12.500px;color:#8A6B74;margin-top:10px">${n}</div><div class="n" style="font-size:19px;line-height:1.15">${t} daq</div></div>`).join('')}</div>
+<div style="display:flex;gap:10px;padding:10px 16px 0"><div class="r" style="flex:1;background:#6B1437;color:#fff;border-radius:20px;height:54px;justify-content:center;gap:9px;font-weight:600;font-size:15px">${i('lock','width:20px')}Telefonni qulflash</div><div style="width:54px;height:54px;border-radius:20px;background:#fff;display:grid;place-items:center">${i('moon')}</div><div style="width:54px;height:54px;border-radius:20px;background:#fff;display:grid;place-items:center">${i('globe')}</div></div>
+${tab('#F7F1EE','#6B1437','#8A6B74','#EADFDA')}</div>`;
+
+// ---------- D: oila ko'rinishi
+const kid=(l,n,now,t,left,w,col,chip,cb,cc)=>`<div class="card"><div class="r" style="gap:12px"><div style="position:relative">${av(l,50,col,'#fff')}<span style="position:absolute;right:0;bottom:0;width:13px;height:13px;border-radius:50%;background:${l=='A'?'#1FA97C':'#A9B2C3'};border:2.500px solid #fff"></span></div><div class="g"><div class="n" style="font-size:19px;line-height:1.2">${n}</div><div style="font-size:13px;color:#66718A">${now}</div></div><span class="pill" style="background:${cb};color:${cc}">${chip}</span></div>
+<div class="r b" style="align-items:flex-end;margin-top:15px"><div class="n" style="font-size:33px;line-height:1">${t}</div><div style="font-size:13.500px;color:#66718A">${left}</div></div>
+<div style="height:8px;border-radius:8px;background:#E8ECF2;margin-top:11px"><div style="height:8px;border-radius:8px;width:${w}%;background:${col}"></div></div>
+<div style="display:flex;gap:8px;margin-top:14px;font-weight:600;font-size:13.500px">${[['lock','Qulflash'],['plus','Vaqt berish']].map(([a,b])=>`<div class="r" style="flex:1;height:42px;border-radius:13px;background:#F2F4F7;justify-content:center;gap:7px">${i(a,'width:18px')}${b}</div>`).join('')}</div></div>`;
+const E=`<div class="p E">${sb('#17223A')}
+<div class="r b" style="padding:10px 20px 16px"><div><div style="font-size:13px;color:#66718A">Juma, 18-dekabr</div><h1 style="font-size:29px;line-height:1.2">Oilam</h1></div><div class="r" style="gap:10px"><div style="width:44px;height:44px;border-radius:50%;background:#fff;display:grid;place-items:center">${i('plus')}</div>${av('N',44,'#17223A','#fff')}</div></div>
+${kid('A','Ali','Hozir YouTube ochiq','2 s 15 daq','45 daq qoldi',75,'#1F4FD8','Himoya faol','#E5ECFD','#1F4FD8')}
+${kid('M','Malika','14 daqiqa oldin','48 daq','1 s 12 daq qoldi',40,'#F0603F','Ruxsat yetishmaydi','#FDE7E1','#B53A1C')}
+<div class="card" style="padding-bottom:8px"><div class="r b"><b class="n" style="font-size:18px">E’tibor kerak</b><span style="font-size:13.500px;color:#1F4FD8;font-weight:600">Hammasi</span></div>${[['dl','Ali Roblox o‘rnatdi','15:40'],['ban','Qimor sayti bloklandi, Ali','13:05'],['shield','Malika telefonida himoya to‘liq emas','11:30']].map(([c,a,t],k)=>`<div class="r" style="gap:12px;padding:11px 0;${k?'border-top:1px solid #EDF0F5':''}"><span style="color:${k==2?'#F0603F':'#1F4FD8'}">${i(c)}</span><span class="g" style="font-weight:500">${a}</span><span style="color:#66718A;font-size:13px">${t}</span></div>`).join('')}</div>
+${tab('#fff','#1F4FD8','#66718A','#E6E9F0')}</div>`;
+const only=location.hash.slice(1);const all={A,B,C,D:E};
+document.body.innerHTML=only?all[only]:Object.values(all).join('');if(only)document.body.style.padding='0';
+</script></body></html>
