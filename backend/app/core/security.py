@@ -39,3 +39,10 @@ def hashlib_sha256(value: str) -> str:
     import hashlib
 
     return hashlib.sha256(value.encode()).hexdigest()
+
+def get_current_user_id(token: str) -> str:
+    """Access token payloadidan user_id oladi. Xato bo'lsa jwt exceptions ko'tariladi."""
+    payload = decode_access_token(token)
+    if payload.get("typ") != "access":
+        raise ValueError("not access token")
+    return str(payload["sub"])
