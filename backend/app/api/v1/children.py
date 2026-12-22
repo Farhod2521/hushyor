@@ -13,6 +13,7 @@ from app.api.deps import CurrentUser
 from app.core.entitlements import EntitlementError, ensure_children_quota
 from app.db.session import get_session
 from app.models.child import Child
+from app.models.device import Device
 
 router = APIRouter(prefix="/children", tags=["children"])
 
@@ -43,15 +44,22 @@ class ChildOut(BaseModel):
     birth_year: int
     avatar: str
     policy_version: int
+    # Ulangan qurilmalar soni va ulardan eng so'nggi aloqa vaqti.
+    device_count: int = 0
+    last_seen_at: str | None = None
 
 
-def _child_out(c: Child) -> ChildOut:
+def _child_out(
+    c: Child, device_count: int = 0, last_seen: datetime | None = None
+) -> ChildOut:
     return ChildOut(
         id=c.id,
         name=c.name,
         birth_year=c.birth_year,
         avatar=c.avatar,
         policy_version=c.policy_version,
+        device_count=device_count,
+        last_seen_at=last_seen.isoformat() if last_seen else None,
     )
 
 
@@ -82,12 +90,25 @@ async def list_children(
     user: CurrentUser,
     session: Annotated[AsyncSession, Depends(get_session)],
 ) -> list[ChildOut]:
-    result = await session.execute(
-        select(Child)
-        .where(Child.parent_id == user.id, Child.deleted_at.is_(None))
-        .order_by(Child.created_at)
+    children = list(
+        await session.scalars(
+            select(Child)
+            .where(Child.parent_id == user.id, Child.deleted_at.is_(None))
+            .order_by(Child.created_at)
+        )
     )
-    return [_child_out(c) for c in result.scalars()]
+    stats: dict[str, tuple[int, datetime | None]] = {}
+    if children:
+        rows = await session.execute(
+            select(Device.child_id, func.count(), func.max(Device.last_seen_at))
+            .where(
+                Device.child_id.in_([c.id for c in children]),
+                Device.status == "active",
+            )
+            .group_by(Device.child_id)
+        )
+        stats = {cid: (int(n), seen) for cid, n, seen in rows}
+    return [_child_out(c, *stats.get(c.id, (0, None))) for c in children]
 
 
 @router.post("", response_model=ChildOut, status_code=201)

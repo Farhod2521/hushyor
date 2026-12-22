@@ -36,9 +36,12 @@ class LoginSuccess extends LoginState {
 }
 
 class LoginFailure extends LoginState {
-  const LoginFailure({required this.code});
+  const LoginFailure({required this.code, this.detail});
 
   final String code;
+
+  /// Texnik sabab (tarmoq xatosi turi), muammoni aniqlash uchun.
+  final String? detail;
 }
 
 class LoginCubit extends Cubit<LoginState> {
@@ -60,7 +63,7 @@ class LoginCubit extends Cubit<LoginState> {
       await openBot(start.botUrl);
       await _poll(start.loginToken, nonce);
     } on ApiError catch (e) {
-      if (!isClosed) emit(LoginFailure(code: e.code));
+      if (!isClosed) emit(LoginFailure(code: e.code, detail: e.message));
     }
   }
 

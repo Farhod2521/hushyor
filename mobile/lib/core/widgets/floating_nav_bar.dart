@@ -1,4 +1,5 @@
-// FloatingNavBar — suzuvchi shisha pastki menyu: ikonka + nom, badge.
+// FloatingNavBar — pastdagi oq menyu: ikonka + nom, aktiv tab ko'k fonli.
+import 'dart:math' as math;
 import 'dart:ui';
 
 import 'package:flutter/material.dart';
@@ -34,12 +35,19 @@ class FloatingNavBar extends StatelessWidget {
   final int currentIndex;
   final ValueChanged<int> onTap;
 
-  static const double height = 70;
-  static const _radius = BorderRadius.all(Radius.circular(height / 2));
+  static const double height = 66;
+  static const _radius = BorderRadius.all(Radius.circular(24));
 
   /// Kontent menyu ostida qolib ketmasligi uchun pastki bo'shliq.
+  /// `extendBody: true` Scaffold ichida padding.bottom menyuning to'liq
+  /// balandligiga teng bo'ladi; aks holda balandlik qo'lda hisoblanadi.
   static double clearance(BuildContext context) =>
-      MediaQuery.viewPaddingOf(context).bottom + height + AppSpacing.huge;
+      math.max(
+        MediaQuery.paddingOf(context).bottom,
+        math.max(MediaQuery.viewPaddingOf(context).bottom, AppSpacing.md) +
+            height,
+      ) +
+      AppSpacing.md;
 
   @override
   Widget build(BuildContext context) {
@@ -65,9 +73,9 @@ class FloatingNavBar extends StatelessWidget {
               filter: ImageFilter.blur(sigmaX: 22, sigmaY: 22),
               child: Container(
                 height: height,
-                padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm),
+                padding: const EdgeInsets.all(AppSpacing.sm - 2),
                 decoration: BoxDecoration(
-                  color: AppColors.white.withValues(alpha: 0.82),
+                  color: AppColors.white.withValues(alpha: 0.92),
                   borderRadius: _radius,
                   border: Border.all(color: AppColors.white, width: 1.5),
                 ),
@@ -110,34 +118,45 @@ class _NavItem extends StatelessWidget {
       onTap: onTap,
       scale: 0.9,
       selected: active,
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          CountBadge(
-            count: item.badge,
-            child: AnimatedSwitcher(
-              duration: const Duration(milliseconds: 200),
-              child: Icon(
-                active ? item.activeIcon : item.icon,
-                key: ValueKey(active),
-                size: 25,
-                color: color,
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 200),
+        curve: Curves.easeOutCubic,
+        margin: const EdgeInsets.symmetric(horizontal: 2),
+        decoration: BoxDecoration(
+          color: active
+              ? AppColors.periwinkle
+              : AppColors.white.withValues(alpha: 0),
+          borderRadius: BorderRadius.circular(18),
+        ),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            CountBadge(
+              count: item.badge,
+              child: AnimatedSwitcher(
+                duration: const Duration(milliseconds: 200),
+                child: Icon(
+                  active ? item.activeIcon : item.icon,
+                  key: ValueKey(active),
+                  size: 23,
+                  color: color,
+                ),
               ),
             ),
-          ),
-          const SizedBox(height: 3),
-          Text(
-            item.label,
-            maxLines: 1,
-            textScaler: TextScaler.noScaling,
-            style: AppTypography.caption.copyWith(
-              fontSize: 11.5,
-              height: 1.3,
-              color: color,
-              fontWeight: active ? FontWeight.w600 : FontWeight.w500,
+            const SizedBox(height: 3),
+            Text(
+              item.label,
+              maxLines: 1,
+              textScaler: TextScaler.noScaling,
+              style: AppTypography.caption.copyWith(
+                fontSize: 11.5,
+                height: 1.3,
+                color: color,
+                fontWeight: active ? FontWeight.w600 : FontWeight.w500,
+              ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }

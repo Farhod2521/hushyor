@@ -1,5 +1,9 @@
-// AppIcon — mashhur ilovalar belgisi. Haqiqiy ikonkalar farzand telefonidan
-// kelguncha (§10) kodda chiziladi, notanish ilovaga bosh harf qo'yiladi.
+// AppIcon — ilova belgisi. Farzand telefonidan kelgan haqiqiy PNG bo'lsa,
+// o'sha ko'rsatiladi; aks holda mashhur ilovalar kodda chiziladi,
+// notanish ilovaga bosh harf qo'yiladi.
+import 'dart:convert';
+import 'dart:typed_data';
+
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 
@@ -7,14 +11,43 @@ import 'package:hushyor/core/theme/colors.dart';
 import 'package:hushyor/core/widgets/icon_badge.dart';
 
 class AppIcon extends StatelessWidget {
-  const AppIcon({required this.name, this.size = 38, super.key});
+  const AppIcon({
+    required this.name,
+    this.size = 38,
+    this.iconBase64,
+    super.key,
+  });
 
   final String name;
   final double size;
+  final String? iconBase64;
+
+  /// Bir xil ikonkani har chizishda qayta dekodlamaslik uchun.
+  static final Map<String, Uint8List> _cache = {};
+
+  static Uint8List? _decode(String data) {
+    final hit = _cache[data];
+    if (hit != null) return hit;
+    try {
+      if (_cache.length > 300) _cache.clear();
+      return _cache[data] = base64Decode(data);
+    } on FormatException {
+      return null;
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
     final radius = BorderRadius.circular(size * 0.26);
+    final png = iconBase64 == null ? null : _decode(iconBase64!);
+    if (png != null) {
+      return Image.memory(
+        png,
+        width: size,
+        height: size,
+        gaplessPlayback: true,
+      );
+    }
     switch (name.toLowerCase()) {
       case 'instagram':
         return Container(
@@ -75,6 +108,59 @@ class AppIcon extends StatelessWidget {
               color: AppColors.white,
               size: size * 0.5,
             ),
+          ),
+        );
+      case 'tiktok':
+        return Container(
+          width: size,
+          height: size,
+          decoration: BoxDecoration(
+            color: const Color(0xFF111111),
+            borderRadius: radius,
+          ),
+          child: Stack(
+            alignment: Alignment.center,
+            children: [
+              Transform.translate(
+                offset: Offset(-size * 0.03, -size * 0.02),
+                child: Icon(
+                  Icons.music_note_rounded,
+                  color: const Color(0xFF25F4EE),
+                  size: size * 0.62,
+                ),
+              ),
+              Transform.translate(
+                offset: Offset(size * 0.03, size * 0.02),
+                child: Icon(
+                  Icons.music_note_rounded,
+                  color: const Color(0xFFFE2C55),
+                  size: size * 0.62,
+                ),
+              ),
+              Icon(
+                Icons.music_note_rounded,
+                color: AppColors.white,
+                size: size * 0.62,
+              ),
+            ],
+          ),
+        );
+      case 'whatsapp':
+        return Container(
+          width: size,
+          height: size,
+          decoration: BoxDecoration(
+            borderRadius: radius,
+            gradient: const LinearGradient(
+              begin: Alignment.topCenter,
+              end: Alignment.bottomCenter,
+              colors: [Color(0xFF5FFC7B), Color(0xFF28B53F)],
+            ),
+          ),
+          child: Icon(
+            CupertinoIcons.phone_fill,
+            color: AppColors.white,
+            size: size * 0.5,
           ),
         );
       default:

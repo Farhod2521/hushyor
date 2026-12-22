@@ -112,7 +112,7 @@ class _WelcomePageState extends State<WelcomePage> {
                       HButton(
                         label: 'Boshlash',
                         trailingIcon: CupertinoIcons.arrow_right,
-                        onPressed: () => context.push('/mode-select'),
+                        onPressed: () => context.push('/login'),
                       ),
                       const SizedBox(height: AppSpacing.md),
                       HButton(

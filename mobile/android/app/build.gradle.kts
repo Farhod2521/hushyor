@@ -33,10 +33,6 @@ android {
             dimension = "app"
             applicationId = "uz.hushyor.app"
         }
-        create("child") {
-            dimension = "app"
-            applicationId = "uz.hushyor.kids"
-        }
     }
 
     buildTypes {
@@ -49,4 +45,9 @@ android {
 
 flutter {
     source = "../.."
+}
+
+dependencies {
+    // Farzand qurilmasida fonda sinxronlash (HUSHYOR.md §11.2 work/).
+    implementation("androidx.work:work-runtime-ktx:2.10.1")
 }

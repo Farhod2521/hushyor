@@ -18,7 +18,7 @@ class ApiError implements Exception {
 
 class ApiClient {
   ApiClient({required AppConfig config})
-      : _secure = const FlutterSecureStorage() {
+    : _secure = const FlutterSecureStorage() {
     final options = BaseOptions(
       baseUrl: config.apiBaseUrl,
       connectTimeout: const Duration(seconds: 10),
@@ -74,8 +74,8 @@ class ApiClient {
 
   /// POST /auth/refresh — yangi token juftligini oladi (rotatsiya).
   /// Bir vaqtda kelgan bir nechta 401 uchun bitta so'rov yuboriladi.
-  Future<bool> refreshSession() => _refreshing ??=
-      _doRefresh().whenComplete(() => _refreshing = null);
+  Future<bool> refreshSession() =>
+      _refreshing ??= _doRefresh().whenComplete(() => _refreshing = null);
 
   Future<bool> _doRefresh() async {
     final refresh = await refreshToken;
@@ -121,14 +121,25 @@ class ApiClient {
   /// Backend xatosini §6.3 formatidan o'qib ApiError qaytaradi.
   static ApiError fromDio(DioException e) {
     final data = e.response?.data;
-    if (data is Map && data['error'] is Map) {
-      final err = data['error'] as Map;
+    // Backend xatolari: {"error": {...}} yoki FastAPI'ning {"detail": {...}}.
+    final err = data is Map
+        ? (data['error'] is Map ? data['error'] : data['detail'])
+        : null;
+    if (err is Map) {
       return ApiError(
         code: (err['code'] ?? 'UNKNOWN').toString(),
         message: err['message']?.toString(),
       );
     }
-    return ApiError(code: 'NETWORK_ERROR', message: e.message);
+    final status = e.response?.statusCode;
+    if (status != null) {
+      return ApiError(code: 'HTTP_$status', message: 'Server javobi: $status');
+    }
+    // Javob umuman kelmadi: sababini ko'rsatish uchun saqlab qo'yamiz.
+    return ApiError(
+      code: 'NETWORK_ERROR',
+      message: '${e.type.name}: ${e.error ?? e.message ?? ''}',
+    );
   }
 }
 

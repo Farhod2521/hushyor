@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 
+import 'package:hushyor/core/network/api_client.dart';
 import 'package:hushyor/core/theme/colors.dart';
 import 'package:hushyor/core/theme/spacing.dart';
 import 'package:hushyor/core/theme/typography.dart';
@@ -222,7 +223,7 @@ class _Actions extends StatelessWidget {
             start('Qayta urinish'),
           ],
         ),
-      LoginFailure(:final code) => Column(
+      LoginFailure(:final code, :final detail) => Column(
           children: [
             _Note(
               icon: const Icon(
@@ -233,6 +234,13 @@ class _Actions extends StatelessWidget {
               text: code == 'NETWORK_ERROR'
                   ? 'Serverga ulanib bo‘lmadi. Internetni tekshiring.'
                   : 'Kirib bo‘lmadi. Qayta urinib ko‘ring.',
+            ),
+            const SizedBox(height: AppSpacing.sm),
+            Text(
+              '${context.read<ApiClient>().dio.options.baseUrl}\n'
+              '$code ${detail ?? ''}',
+              textAlign: TextAlign.center,
+              style: AppTypography.caption.copyWith(fontSize: 11),
             ),
             const SizedBox(height: AppSpacing.md),
             start('Qayta urinish'),

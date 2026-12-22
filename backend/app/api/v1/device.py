@@ -1,22 +1,26 @@
 """Device API — farzand qurilmaga token bilan (HUSHYOR.md §8.5, §8.6)."""
 
-from datetime import UTC, datetime, timedelta
-from typing import Annotated, Any
-
 import secrets
+from datetime import UTC, date, datetime
+from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi import APIRouter, Depends, Header, HTTPException, Request, Response
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from pydantic import BaseModel, Field
-from sqlalchemy import select
+from sqlalchemy import delete, select
+from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 from uuid_utils import uuid7
 
 from app.core.security import hash_token
 from app.db.redis import get_redis
 from app.db.session import get_session
+from app.models.app_rule import AppRule
 from app.models.child import Child
 from app.models.device import Device
+from app.models.installed_app import InstalledApp
+from app.models.usage_daily import UsageDaily, UsageHourly
+from app.services.app_catalog import categorize, looks_like_gambling
 from app.services.pairing_store import PairingStore
 
 router = APIRouter(tags=["device"])
@@ -112,4 +116,222 @@ async def pair(
         device_id=device.id,
         device_token=device_token,
         child={"id": child.id, "name": child.name},
+    )
+
+
+# --- Qurilma ma'lumotlari (§8.5) -------------------------------------------
+
+MAX_APPS = 600
+MAX_ICON_CHARS = 24_000  # ~16 KB PNG
+
+
+class HeartbeatIn(BaseModel):
+    battery_level: int | None = Field(default=None, ge=0, le=100)
+    is_charging: bool | None = None
+    protection: dict[str, bool] | None = None
+    app_version: str | None = Field(default=None, max_length=32)
+
+
+class HeartbeatOut(BaseModel):
+    server_time: str
+    policy_version: int
+
+
+@router.post("/device/heartbeat", response_model=HeartbeatOut)
+async def heartbeat(
+    body: HeartbeatIn,
+    device: CurrentDevice,
+    session: SESSION,
+) -> HeartbeatOut:
+    device.last_seen_at = datetime.now(UTC)
+    if body.battery_level is not None:
+        device.battery_level = body.battery_level
+    if body.is_charging is not None:
+        device.is_charging = body.is_charging
+    if body.app_version:
+        device.app_version = body.app_version
+    if body.protection is not None:
+        device.protection = {**device.protection, **body.protection}
+    child = await session.get(Child, device.child_id)
+    await session.commit()
+    return HeartbeatOut(
+        server_time=datetime.now(UTC).isoformat(),
+        policy_version=child.policy_version if child else 1,
+    )
+
+
+async def lock_device(session: AsyncSession, device: Device) -> None:
+    """Bir qurilmadan bir vaqtda kelgan sinxronlashlarni navbatga qo'yadi."""
+    await session.execute(
+        select(Device.id).where(Device.id == device.id).with_for_update()
+    )
+
+
+class AppIn(BaseModel):
+    package_name: str = Field(min_length=1, max_length=128)
+    label: str = Field(min_length=1, max_length=128)
+    android_category: int | None = None
+    icon_base64: str | None = Field(default=None, max_length=MAX_ICON_CHARS)
+
+
+class AppsIn(BaseModel):
+    apps: list[AppIn] = Field(max_length=MAX_APPS)
+
+
+@router.put("/device/apps", status_code=204)
+async def put_apps(body: AppsIn, device: CurrentDevice, session: SESSION) -> None:
+    """O'rnatilgan ilovalarning to'liq ro'yxati: yo'qlari `removed_at` oladi."""
+    await lock_device(session, device)
+    now = datetime.now(UTC)
+    existing = {
+        a.package_name: a
+        for a in (
+            await session.scalars(
+                select(InstalledApp).where(InstalledApp.device_id == device.id)
+            )
+        )
+    }
+    seen: set[str] = set()
+    for item in body.apps:
+        if item.package_name in seen:
+            continue
+        seen.add(item.package_name)
+        app = existing.get(item.package_name)
+        if app is None:
+            app = InstalledApp(device_id=device.id, package_name=item.package_name)
+            session.add(app)
+        app.label = item.label.strip()
+        app.category = categorize(item.package_name, item.android_category)
+        app.is_gambling = looks_like_gambling(item.package_name, item.label)
+        app.last_seen_at = now
+        app.removed_at = None
+        if item.icon_base64:
+            app.icon_base64 = item.icon_base64
+    for pkg, app in existing.items():
+        if pkg not in seen and app.removed_at is None:
+            app.removed_at = now
+    device.last_seen_at = now
+    await session.commit()
+
+
+class UsageItem(BaseModel):
+    package_name: str = Field(min_length=1, max_length=128)
+    foreground_seconds: int = Field(ge=0, le=86_400)
+    launches: int = Field(default=0, ge=0, le=100_000)
+
+
+class HourItem(BaseModel):
+    hour: int = Field(ge=0, le=23)
+    package_name: str = Field(min_length=1, max_length=128)
+    seconds: int = Field(ge=0, le=3_600)
+
+
+class UsageIn(BaseModel):
+    day: date
+    items: list[UsageItem] = Field(max_length=MAX_APPS)
+    hours: list[HourItem] = Field(default_factory=list, max_length=MAX_APPS * 24)
+
+
+@router.post("/device/usage", status_code=204)
+async def post_usage(body: UsageIn, device: CurrentDevice, session: SESSION) -> None:
+    """Kunning to'liq yig'indisi: shu kun uchun eski qiymatlar almashtiriladi."""
+    today = datetime.now(UTC).date()
+    if abs((body.day - today).days) > 2:
+        raise HTTPException(status_code=422, detail={
+            "code": "BAD_DAY", "message": "Faqat oxirgi kunlar uchun yuboriladi",
+        })
+    await lock_device(session, device)
+    items = [i for i in body.items if i.foreground_seconds > 0]
+    if items:
+        stmt = insert(UsageDaily).values([
+            {
+                "device_id": device.id,
+                "day": body.day,
+                "package_name": i.package_name,
+                "foreground_seconds": i.foreground_seconds,
+                "launches": i.launches,
+            }
+            for i in items
+        ])
+        await session.execute(
+            stmt.on_conflict_do_update(
+                index_elements=["device_id", "day", "package_name"],
+                set_={
+                    "foreground_seconds": stmt.excluded.foreground_seconds,
+                    "launches": stmt.excluded.launches,
+                    "updated_at": datetime.now(UTC),
+                },
+            )
+        )
+    # Soatlik ma'lumot kichik: shu kunnikini o'chirib, qayta yozamiz.
+    await session.execute(
+        delete(UsageHourly).where(
+            UsageHourly.device_id == device.id, UsageHourly.day == body.day
+        )
+    )
+    hours = [h for h in body.hours if h.seconds > 0]
+    if hours:
+        await session.execute(
+            insert(UsageHourly).values([
+                {
+                    "device_id": device.id,
+                    "day": body.day,
+                    "hour": h.hour,
+                    "package_name": h.package_name,
+                    "seconds": h.seconds,
+                }
+                for h in hours
+            ]).on_conflict_do_nothing()
+        )
+    device.last_seen_at = datetime.now(UTC)
+    await session.commit()
+
+
+# --- Qoidalar (§8.6) ------------------------------------------------------------
+
+
+class PolicyApp(BaseModel):
+    package: str
+    mode: str
+    daily_limit_minutes: int | None = None
+    days: int = 127
+
+
+class PolicyOut(BaseModel):
+    version: int
+    timezone: str = "Asia/Tashkent"
+    apps: list[PolicyApp]
+
+
+@router.get("/device/policy", response_model=PolicyOut)
+async def get_policy(
+    device: CurrentDevice,
+    session: SESSION,
+    response: Response,
+    if_none_match: Annotated[str | None, Header()] = None,
+) -> PolicyOut | Response:
+    """Qurilmaga qo'llanadigan qoidalar. Versiya o'zgarmagan bo'lsa 304."""
+    child = await session.get(Child, device.child_id)
+    if child is None:
+        raise HTTPException(status_code=404, detail={
+            "code": "CHILD_NOT_FOUND", "message": "Farzand topilmadi",
+        })
+    etag = f'"{child.policy_version}"'
+    if if_none_match == etag:
+        return Response(status_code=304, headers={"ETag": etag})
+    rules = await session.scalars(
+        select(AppRule).where(AppRule.child_id == child.id, AppRule.mode != "allowed")
+    )
+    response.headers["ETag"] = etag
+    return PolicyOut(
+        version=child.policy_version,
+        apps=[
+            PolicyApp(
+                package=r.package_name,
+                mode=r.mode,
+                daily_limit_minutes=r.daily_limit_minutes,
+                days=r.days,
+            )
+            for r in rules
+        ],
     )

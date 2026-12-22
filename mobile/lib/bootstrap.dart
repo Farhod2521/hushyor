@@ -1,4 +1,5 @@
-// App bootstrap — ikkala flavor uchun umumiy (HUSHYOR.md §12.3).
+// App bootstrap (HUSHYOR.md §12.3). Bitta ilova: ota-ona ham, farzand ham
+// shu ilovadan foydalanadi; farzand telefoni kod orqali ulanadi.
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
@@ -27,13 +28,11 @@ class _HushyorAppState extends State<_HushyorApp> {
 
   @override
   Widget build(BuildContext context) {
-    final config = widget.config;
-    final router = _router;
     return MaterialApp.router(
-      title: config.flavor == AppFlavor.parent ? 'Hushyor' : 'Hushyor Kids',
+      title: 'Hushyor',
       debugShowCheckedModeBanner: false,
       theme: AppTheme.light(),
-      routerConfig: router,
+      routerConfig: _router,
     );
   }
 }

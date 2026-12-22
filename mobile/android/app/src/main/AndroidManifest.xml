@@ -1,9 +1,18 @@
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
     <uses-permission android:name="android.permission.INTERNET"/>
+    <!-- Telefon farzand qurilmasi sifatida ulanganda: ilovalardan foydalanish
+         vaqtini o'qish. Foydalanuvchi "Foydalanish ma'lumotlariga ruxsat"
+         sahifasida o'zi yoqadi. -->
+    <uses-permission
+        android:name="android.permission.PACKAGE_USAGE_STATS"
+        tools:ignore="ProtectedPermissions" />
     <application
         android:label="@string/app_name"
         android:name="${applicationName}"
-        android:icon="@mipmap/ic_launcher">
+        android:icon="@mipmap/ic_launcher"
+        android:usesCleartextTraffic="true">
+        <!-- TODO(M7): prod'da faqat HTTPS; hozir lokal backend (http://) uchun. -->
         <activity
             android:name=".MainActivity"
             android:exported="true"
@@ -31,6 +40,20 @@
         <meta-data
             android:name="flutterEmbedding"
             android:value="2" />
+        <!-- Ilovalarni cheklash (HUSHYOR.md §11.3). Foydalanuvchi Maxsus
+             imkoniyatlar sahifasida o'zi yoqadi. -->
+        <service
+            android:name=".guard.GuardAccessibilityService"
+            android:exported="false"
+            android:label="@string/guard_accessibility_label"
+            android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
+            <intent-filter>
+                <action android:name="android.accessibilityservice.AccessibilityService" />
+            </intent-filter>
+            <meta-data
+                android:name="android.accessibilityservice"
+                android:resource="@xml/guard_accessibility" />
+        </service>
     </application>
     <!-- Required to query activities that can process text, see:
          https://developer.android.com/training/package-visibility and
@@ -38,6 +61,15 @@
 
          In particular, this is used by the Flutter engine in io.flutter.plugin.text.ProcessTextPlugin. -->
     <queries>
+        <!-- O'rnatilgan ilovalar ro'yxati, QUERY_ALL_PACKAGES'siz (AppInventory). -->
+        <intent>
+            <action android:name="android.intent.action.MAIN" />
+            <category android:name="android.intent.category.LAUNCHER" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.MAIN" />
+            <category android:name="android.intent.category.HOME" />
+        </intent>
         <intent>
             <action android:name="android.intent.action.PROCESS_TEXT"/>
             <data android:mimeType="text/plain"/>

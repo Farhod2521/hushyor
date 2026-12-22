@@ -21,6 +21,7 @@ class UsageChart extends StatefulWidget {
 }
 
 class _UsageChartState extends State<UsageChart> {
+  /// Ota widget balandlik bermasa ishlatiladigan balandlik.
   static const double _height = 158;
   int? _selected;
 
@@ -32,9 +33,10 @@ class _UsageChartState extends State<UsageChart> {
 
   void _pick(double dx, double width) {
     final slot = (width - _ChartPainter.axis) / widget.hours.length;
-    final i = ((dx - _ChartPainter.axis) / slot)
-        .floor()
-        .clamp(0, widget.hours.length - 1);
+    final i = ((dx - _ChartPainter.axis) / slot).floor().clamp(
+      0,
+      widget.hours.length - 1,
+    );
     if (i == _selected) return;
     HapticFeedback.selectionClick();
     setState(() => _selected = i);
@@ -45,14 +47,17 @@ class _UsageChartState extends State<UsageChart> {
     final hours = widget.hours;
     if (hours.isEmpty) return const SizedBox(height: _height);
     final peak = hours.map((h) => h.total).reduce(math.max);
-    final top = const [10, 20, 30, 60].firstWhere(
-      (s) => s >= peak,
-      orElse: () => 60,
-    );
+    final top = const [
+      10,
+      20,
+      30,
+      60,
+    ].firstWhere((s) => s >= peak, orElse: () => 60);
     final busiest = hours.firstWhere((h) => h.total == peak);
 
     return Semantics(
-      label: 'Soatlar bo‘yicha grafik. Eng faol vaqt '
+      label:
+          'Soatlar bo‘yicha grafik. Eng faol vaqt '
           '${busiest.hour}:00, ${formatMinutes(peak)}',
       child: LayoutBuilder(
         builder: (context, box) => GestureDetector(
@@ -73,7 +78,10 @@ class _UsageChartState extends State<UsageChart> {
             duration: const Duration(milliseconds: 900),
             curve: Curves.easeOutCubic,
             builder: (context, t, _) => CustomPaint(
-              size: Size(box.maxWidth, _height),
+              size: Size(
+                box.maxWidth,
+                box.hasBoundedHeight ? box.maxHeight : _height,
+              ),
               painter: _ChartPainter(
                 hours: hours,
                 top: top,
@@ -162,8 +170,7 @@ class _ChartPainter extends CustomPainter {
         );
       }
       // Ustunlar chapdan o'ngga navbat bilan o'sadi.
-      final local =
-          ((progress * 1.6) - i / hours.length * 0.6).clamp(0.0, 1.0);
+      final local = ((progress * 1.6) - i / hours.length * 0.6).clamp(0.0, 1.0);
       final total = plot * h.total / top * local;
       if (total < 1) continue;
 
@@ -182,6 +189,7 @@ class _ChartPainter extends CustomPainter {
         (h.social, AppColors.chartSocial),
         (h.games, AppColors.chartGames),
         (h.video, AppColors.chartVideo),
+        (h.other, AppColors.chartOther),
       ]) {
         if (m == 0) continue;
         final part = plot * m / top * local;

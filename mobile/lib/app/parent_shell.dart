@@ -1,5 +1,7 @@
-// Parent asosiy qobig'i: suzuvchi pastki menyu bilan 4 tab (HUSHYOR.md §13.7).
-// Bosh sahifa · Signallar · Ilovalar · Sozlamalar
+// Parent asosiy qobig'i: pastki menyu bilan 4 tab (HUSHYOR.md §13.7).
+// Bosh sahifa · Ilovalar · Statistika · Sozlamalar
+import 'dart:async';
+
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -17,9 +19,13 @@ import 'package:hushyor/core/widgets/h_button.dart';
 import 'package:hushyor/core/widgets/h_sheet.dart';
 import 'package:hushyor/core/widgets/icon_badge.dart';
 import 'package:hushyor/core/widgets/soft_background.dart';
+import 'package:hushyor/features/apps/presentation/apps_page.dart';
+import 'package:hushyor/features/children/presentation/add_child_flow.dart';
 import 'package:hushyor/features/dashboard/domain/dashboard.dart';
 import 'package:hushyor/features/dashboard/presentation/dashboard_cubit.dart';
 import 'package:hushyor/features/dashboard/presentation/dashboard_page.dart';
+import 'package:hushyor/features/link/my_code_card.dart';
+import 'package:hushyor/features/link/my_usage_page.dart';
 
 class ParentShell extends StatefulWidget {
   const ParentShell({super.key});
@@ -28,9 +34,13 @@ class ParentShell extends StatefulWidget {
   State<ParentShell> createState() => _ParentShellState();
 }
 
-class _ParentShellState extends State<ParentShell> {
+class _ParentShellState extends State<ParentShell> with WidgetsBindingObserver {
   int _index = 0;
+  int _appsRefresh = 0;
   String? _parentName;
+  late final DashboardCubit _dashboard = DashboardCubit(
+    context.read<DashboardRepository>(),
+  )..load();
 
   /// Kontent status bar ostiga kirganmi (har tab uchun alohida).
   final Set<int> _scrolledTabs = {};
@@ -50,17 +60,41 @@ class _ParentShellState extends State<ParentShell> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    unawaited(refreshChildPhoneLinked());
     context.read<ApiClient>().firstName.then((name) {
       if (mounted) setState(() => _parentName = name);
     });
   }
 
-  void _go(int i) => setState(() => _index = i);
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    unawaited(_dashboard.close());
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    // Ilovaga qaytganda farzand telefonidan kelgan yangi ma'lumot ko'rinsin.
+    if (state == AppLifecycleState.resumed) _refresh();
+  }
+
+  void _refresh() {
+    unawaited(_dashboard.load());
+    setState(() => _appsRefresh++);
+  }
+
+  void _go(int i) {
+    if (i == _index) return;
+    setState(() => _index = i);
+    if (i == 0 || i == 1) _refresh();
+  }
 
   @override
   Widget build(BuildContext context) {
-    return BlocProvider(
-      create: (ctx) => DashboardCubit(ctx.read<DashboardRepository>())..load(),
+    return BlocProvider.value(
+      value: _dashboard,
       child: AnnotatedRegion<SystemUiOverlayStyle>(
         value: SystemUiOverlayStyle.dark,
         // Android "orqaga": avval bosh sahifaga qaytadi.
@@ -79,29 +113,33 @@ class _ParentShellState extends State<ParentShell> {
                     child: IndexedStack(
                       index: _index,
                       children: [
-                        DashboardPage(
+                        // Farzand qurilmasi sifatida ulangan telefonda
+                        // bosh sahifa shu telefonning bugungi ishlatilishi.
+                        ValueListenableBuilder<bool>(
+                          valueListenable: childPhoneLinked,
+                          builder: (context, linked, _) => linked
+                              ? MyUsagePage(
+                                  name: _parentName,
+                                  onOpenSettings: () => _go(3),
+                                )
+                              : DashboardPage(
+                                  parentName: _parentName,
+                                  onOpenSettings: () => _go(3),
+                                  onOpenApps: () => _go(1),
+                                ),
+                        ),
+                        AppsPage(
                           parentName: _parentName,
-                          onOpenAlerts: () => _go(1),
-                          onOpenApps: () => _go(2),
                           onOpenSettings: () => _go(3),
+                          refreshKey: _appsRefresh,
                         ),
                         const _SoonTab(
-                          title: 'Signallar',
-                          icon: CupertinoIcons.bell_fill,
-                          tone: BadgeTone.orange,
-                          headline: 'Muhim xabarlar shu yerda',
+                          title: 'Statistika',
+                          icon: CupertinoIcons.chart_bar_alt_fill,
+                          headline: 'Hafta va oy kesimida',
                           text:
-                              'Xavfli sayt, yangi ilova yoki vaqt so‘rovi '
-                              'bo‘lsa, darhol bilib olasiz.',
-                        ),
-                        const _SoonTab(
-                          title: 'Ilovalar',
-                          icon: CupertinoIcons.square_grid_2x2_fill,
-                          tone: BadgeTone.violet,
-                          headline: 'Har ilovaga o‘z limiti',
-                          text:
-                              'Kunlik vaqtni belgilaysiz yoki ilovani '
-                              'butunlay bloklaysiz.',
+                              'Ekran vaqti qanday o‘zgarayotganini kunlar '
+                              'va ilovalar bo‘yicha ko‘rasiz.',
                         ),
                         _SettingsTab(name: _parentName),
                       ],
@@ -115,38 +153,32 @@ class _ParentShellState extends State<ParentShell> {
                 ],
               ),
             ),
-            bottomNavigationBar:
-                BlocSelector<DashboardCubit, DashboardState, int>(
-                  selector: (s) =>
-                      s is DashboardLoaded ? s.summary.newAlerts : 0,
-                  builder: (context, alerts) => FloatingNavBar(
-                    currentIndex: _index,
-                    onTap: _go,
-                    items: [
-                      const FloatingNavItem(
-                        icon: CupertinoIcons.house,
-                        activeIcon: CupertinoIcons.house_fill,
-                        label: 'Bosh sahifa',
-                      ),
-                      FloatingNavItem(
-                        icon: CupertinoIcons.bell,
-                        activeIcon: CupertinoIcons.bell_fill,
-                        label: 'Signallar',
-                        badge: alerts,
-                      ),
-                      const FloatingNavItem(
-                        icon: CupertinoIcons.square_grid_2x2,
-                        activeIcon: CupertinoIcons.square_grid_2x2_fill,
-                        label: 'Ilovalar',
-                      ),
-                      const FloatingNavItem(
-                        icon: CupertinoIcons.gear,
-                        activeIcon: CupertinoIcons.gear_solid,
-                        label: 'Sozlamalar',
-                      ),
-                    ],
-                  ),
+            bottomNavigationBar: FloatingNavBar(
+              currentIndex: _index,
+              onTap: _go,
+              items: const [
+                FloatingNavItem(
+                  icon: CupertinoIcons.house,
+                  activeIcon: CupertinoIcons.house_fill,
+                  label: 'Bosh sahifa',
                 ),
+                FloatingNavItem(
+                  icon: CupertinoIcons.square_grid_2x2,
+                  activeIcon: CupertinoIcons.square_grid_2x2_fill,
+                  label: 'Ilovalar',
+                ),
+                FloatingNavItem(
+                  icon: CupertinoIcons.chart_bar,
+                  activeIcon: CupertinoIcons.chart_bar_fill,
+                  label: 'Statistika',
+                ),
+                FloatingNavItem(
+                  icon: CupertinoIcons.gear,
+                  activeIcon: CupertinoIcons.gear_solid,
+                  label: 'Sozlamalar',
+                ),
+              ],
+            ),
           ),
         ),
       ),
@@ -202,14 +234,12 @@ class _SoonTab extends StatelessWidget {
   const _SoonTab({
     required this.title,
     required this.icon,
-    required this.tone,
     required this.headline,
     required this.text,
   });
 
   final String title;
   final IconData icon;
-  final BadgeTone tone;
   final String headline;
   final String text;
 
@@ -224,7 +254,6 @@ class _SoonTab extends StatelessWidget {
           Expanded(
             child: EmptyState(
               icon: icon,
-              tone: tone,
               chip: 'Tez kunda',
               title: headline,
               text: text,
@@ -326,6 +355,44 @@ class _SettingsTab extends StatelessWidget {
                     ),
                   ],
                 ),
+              ),
+              const SectionLabel('Bu telefon'),
+              const MyCodeCard(),
+              const SectionLabel('Farzandlar va qurilmalar'),
+              BlocBuilder<DashboardCubit, DashboardState>(
+                builder: (context, state) {
+                  final children = state is DashboardLoaded
+                      ? state.children
+                      : const <ChildProfile>[];
+                  return HGroup(
+                    rows: [
+                      for (final (i, c) in children.indexed)
+                        HRow(
+                          icon: CupertinoIcons.device_phone_portrait,
+                          tone: PersonAvatar.toneAt(i),
+                          label: c.name,
+                          value: presenceLabel(c),
+                          onTap: () => openChildDevices(
+                            context,
+                            childId: c.id,
+                            childName: c.name,
+                          ),
+                        ),
+                      HRow(
+                        icon: CupertinoIcons.person_badge_plus_fill,
+                        tone: BadgeTone.green,
+                        label: 'Farzand qo‘shish',
+                        onTap: () => startAddChild(context),
+                      ),
+                      HRow(
+                        icon: CupertinoIcons.question_circle_fill,
+                        tone: BadgeTone.violet,
+                        label: 'Farzand telefonini qanday ulash?',
+                        onTap: () => showKidsAppHelp(context),
+                      ),
+                    ],
+                  );
+                },
               ),
               const SectionLabel('Ilova'),
               HGroup(

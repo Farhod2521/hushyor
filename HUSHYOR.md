@@ -730,9 +730,13 @@ Token yangilanganda native qism `PUT /device/push-token` ni chaqiradi.
 - Kirish nuqtalari: `lib/main_parent.dart`, `lib/main_child.dart`
 - Ishga tushirish:
   ```
-  flutter run --flavor parent -t lib/main_parent.dart --dart-define=API_BASE_URL=http://10.0.2.2:8000/api/v1
-  flutter run --flavor child  -t lib/main_child.dart  --dart-define=API_BASE_URL=...
+  flutter run --flavor parent -t lib/main_parent.dart --dart-define=API_BASE_URL=http://10.0.2.2:9000/api/v1
+  flutter run --flavor child  -t lib/main_child.dart  --dart-define=API_BASE_URL=http://10.0.2.2:9000/api/v1
   ```
+  - Emulyatorda `10.0.2.2` = kompyuter. **Haqiqiy telefonda** kompyuterning Wi‑Fi IP'si yoziladi: `API_BASE_URL=http://192.168.x.x:9000/api/v1` (telefon va kompyuter bitta tarmoqda; Windows firewall 9000-portni ochishi kerak).
+  - Haqiqiy ma'lumot oqimi: ota-ona "Farzand qo'shish" → 6 xonali kod → child ilovada kod kiritiladi → "Foydalanish ma'lumotlariga ruxsat" → `SyncWorker` (WorkManager, har 15 daqiqada + ilova ochilganda) `POST /device/heartbeat`, `PUT /device/apps`, `POST /device/usage` yuboradi → ota-ona ilovasi `GET /children/{id}/dashboard` va `/apps` dan o'qiydi.
+  - Hozircha native kod `android/app/src/main/kotlin/uz/hushyor/hushyor/guard/` da (ikkala flavor'da), lekin `PACKAGE_USAGE_STATS` ruxsati faqat `src/child/AndroidManifest.xml` da.
+  - Emulyatorda joy kam bo'lsa: `flutter build apk --flavor child -t lib/main_child.dart --split-per-abi --target-platform android-x64 ...`
 - ⚠️ **Windows'da Flutter buyruqlarini `D:\...` (katta harfli disk) yo'lidan ishga tushir.** `d:\...` dan ishlatilsa, soxta `/*1*/ /*2*/` turdagi type xatolari chiqadi (avvalgi loyihada tekshirilgan).
 
 ### 12.3 Papka tuzilmasi (feature-first, clean architecture)
@@ -861,9 +865,7 @@ Fayllar `assets/illustrations/*.png` da saqlanadi. Hozircha placeholder (rangli 
 2. **Xush kelibsiz:** lavender bento kartada illyustratsiya (ota-ona va o'smir, tepada qalqon-ko'z).
    - Sarlavha: "Telefon sizni emas — siz telefonni boshqaring".
    - Tugmalar: "Boshlash"; text-link "Hisobim bor".
-3. **Rejim tanlash:** "Kim uchun foydalanasiz?"
-   - kobalt karta "Farzandim uchun" (tanlangan);
-   - lavender karta "Men uchun" + **"Tez kunda"** chip'i (bosilmaydi).
+3. ~~Rejim tanlash~~ — olib tashlangan: ilova faqat ota-ona uchun, "Boshlash" to'g'ridan-to'g'ri Telegram kirishga o'tadi.
 4. **Telegram orqali kirish:**
    - katta Telegram ikonkasi, "Telegram orqali kiring";
    - izoh: "Parol kerak emas. Telegram'da botni oching va raqamingizni yuboring";
@@ -876,12 +878,11 @@ Fayllar `assets/illustrations/*.png` da saqlanadi. Hozircha placeholder (rangli 
    - kobalt kartada "Ulash kodi" va ulkan "482 915" yozuvi, yonida oq QR;
    - teskari hisoblagich;
    - "Ulandi, davom etish" tugmasi (ulangandan keyin aktiv bo'ladi).
-8. **Bosh sahifa:**
-   - "Assalomu alaykum, {ism} 👋", qo'ng'iroqcha (coral nuqta bilan), avatarlar;
-   - kobalt hero karta "Bugungi ekran vaqti" "2 s 15 daq", halqa, "Limit: 3 soat";
-   - ikki yarim karta: lavender "Eng ko'p — Instagram 55 daq", coralSoft "Signallar — 3 ta yangi";
-   - mint chip "🛡 Himoya faol" (muammo bo'lsa crimson-soft "⚠️ Himoya to'liq emas");
-   - crimson outline tugma "🔒 Telefonni qulflash".
+8. **Bosh sahifa** (bitta ekranga sig'adi, scroll yo'q):
+   - yuqorida: logo, qo'ng'iroqcha (signallar soni), ota-ona avatari; farzand bir nechta bo'lsa — farzand tanlash segmenti;
+   - "Ekran vaqti taqsimoti" kartasi: "Limit: 3 soat", soatlar bo'yicha ustunli grafik, pastida Ijtimoiy tarmoq · O'yinlar · Video yig'indilari;
+   - ikki yarim karta: "Bugungi holat" (limit halqasi, "Normal — Limit doirasida") va "Eng ko'p ishlatilgan" (top-3 ilova, chiziqlar bilan);
+   - 4 ta tezkor tugma: Ilovalar · Kun tartibi · Cheklovlar · Joylashuv.
 9. **Signallar:**
    - filtr chip'lari: Barchasi · Muhim · Saytlar · Ilovalar · Joylashuv;
    - tepada coral karta: vaqt so'rovi ("Ruxsat berish" / "Rad etish");
@@ -914,8 +915,12 @@ Fayllar `assets/illustrations/*.png` da saqlanadi. Hozircha placeholder (rangli 
     - pastda "Qurilmani uzish".
 17. **Sozlamalar:** profil (Telegram ismi va avatari), til (O'zbekcha/Русский), bildirishnomalar, yordam (Telegram support), "Chiqish", "Hisobni o'chirish".
 
-**Pastki menyu (parent):** Bosh sahifa · Signallar · Ilovalar · Sozlamalar.
-Joylashuv, Kun tartibi va Sayt filtriga bosh sahifadagi kartalar orqali o'tiladi.
+**Pastki menyu (parent):** Bosh sahifa · Ilovalar · Statistika · Sozlamalar.
+Signallarga qo'ng'iroqcha orqali; Kun tartibi, Cheklovlar va Joylashuvga bosh sahifadagi tezkor tugmalar orqali o'tiladi.
+
+**Ilovalar bo'limi** — tepada ikki tab:
+- *Ilovalar:* farzand tanlagich, "Bugungi ilovalar" kartasi (umumiy vaqt, limit foizi, soatlar grafigi), holat filtri (Barchasi / Ruxsat / Bloklangan), qidiruv, kategoriyalar (Ijtimoiy, O'yinlar, Video, Ta'lim), ilovalar ro'yxati (vaqt / limit, foiz, "Bloklangan" yoki "Ruxsat etilgan" — bosilsa almashadi, ⋮ — amallar), "Ilova qo'shish" va "Guruhlab boshqarish".
+- *Farzandlar:* "Farzandlarim" kartalari (onlayn holati bilan), tanlangan farzandning bugungi faoliyati (ekran vaqti, kunlik limit, grafik, faol ilovalar / bloklangan urinishlar / qolgan vaqt), eng ko'p ishlatilgan ilovalar va tezkor amallar (Vaqtni to'xtatish, Kun tartibi, Ilovalarni boshqarish, Cheklovlar).
 
 ### 13.8 Farzand ilovasi ekranlari
 Uslub ota-ona ilovasi bilan bir xil, faqat do'stonaroq: hero kartalar coral va lavender, illyustratsiyalar kattaroq. Pastki menyu yo'q.

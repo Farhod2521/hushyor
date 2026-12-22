@@ -1,10 +1,10 @@
 """Device ORM modeli (HUSHYOR.md §7)."""
 
-import json
 from datetime import datetime
 from typing import Any
 
 from sqlalchemy import Boolean, DateTime, ForeignKey, SmallInteger, String, func
+from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.db.session import Base
@@ -39,8 +39,9 @@ class Device(Base):
     last_seen_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     battery_level: Mapped[int | None] = mapped_column(SmallInteger)
     is_charging: Mapped[bool | None] = mapped_column(Boolean)
-    protection_json: Mapped[str] = mapped_column(
-        "protection", String(1024), server_default="{}", nullable=False
+    # Migratsiyada JSONB (d9e3f4a5b6c7): asyncpg dict qaytaradi.
+    protection_json: Mapped[dict[str, Any]] = mapped_column(
+        "protection", JSONB, server_default="{}", nullable=False
     )
     status: Mapped[str] = mapped_column(String(16), server_default="active", nullable=False)
     unlinked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
@@ -48,9 +49,8 @@ class Device(Base):
 
     @property
     def protection(self) -> dict[str, Any]:
-        data = json.loads(self.protection_json)
-        return {**DEFAULT_PROTECTION, **data}
+        return {**DEFAULT_PROTECTION, **(self.protection_json or {})}
 
     @protection.setter
     def protection(self, value: dict[str, Any]) -> None:
-        self.protection_json = json.dumps(value)
+        self.protection_json = dict(value)

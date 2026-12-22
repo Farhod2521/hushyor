@@ -83,6 +83,9 @@ abstract final class AppColors {
   static const Color chartGames = Color(0xFF0FB5C9);
   static const Color chartVideo = Color(0xFFF98A0C);
 
+  /// Ta'lim va boshqa ilovalar.
+  static const Color chartOther = Color(0xFFA9B1C7);
+
   /// Himoya halqasi va qalqoni.
   static const Color green = Color(0xFF2FB463);
   static const Color greenSoft = Color(0xFFE9F8EF);

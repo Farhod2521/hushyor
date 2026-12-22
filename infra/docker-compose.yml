@@ -49,6 +49,9 @@ services:
   worker:
     build: ../backend
     command: arq app.workers.settings.WorkerSettings
+    # Dockerfile'dagi HEALTHCHECK api'ning /health'ini tekshiradi — bu serviste HTTP server yo'q
+    healthcheck:
+      disable: true
     env_file: ../.env
     environment:
       DATABASE_URL: postgresql+asyncpg://hushyor:hushyor@db:5432/hushyor
@@ -62,6 +65,9 @@ services:
   bot:
     build: ../backend
     command: python -m app.bot.polling
+    # Dockerfile'dagi HEALTHCHECK api'ning /health'ini tekshiradi — bu serviste HTTP server yo'q
+    healthcheck:
+      disable: true
     env_file: ../.env
     environment:
       DATABASE_URL: postgresql+asyncpg://hushyor:hushyor@db:5432/hushyor
