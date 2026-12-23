@@ -7,7 +7,7 @@ from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, Header, HTTPException
 from pydantic import BaseModel, Field
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from uuid_utils import uuid7
 
@@ -123,9 +123,23 @@ async def unlink_device(
         raise HTTPException(status_code=404, detail={
             "code": "DEVICE_NOT_FOUND", "message": "Qurilma topilmadi",
         })
+    now = datetime.now(UTC)
     device.status = "unlinked"
-    device.unlinked_at = datetime.now(UTC)
+    device.unlinked_at = now
     child.policy_version += 1
+    # Oxirgi qurilmasi chiqarilgan farzand ro'yxatda qolmaydi: qayta ulanganda
+    # u telefon egasining ismi bilan yangidan qo'shiladi.
+    others = await session.scalar(
+        select(func.count())
+        .select_from(Device)
+        .where(
+            Device.child_id == child.id,
+            Device.status == "active",
+            Device.id != device.id,
+        )
+    )
+    if not others:
+        child.deleted_at = now
     session.add(
         Command(
             id=str(uuid7()),

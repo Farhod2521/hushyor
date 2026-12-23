@@ -66,16 +66,16 @@ class _FeatureArtState extends State<FeatureArt>
   }
 
   Widget _floating(int phase, double amount, Widget child) => AnimatedBuilder(
-        animation: _float,
-        builder: (context, child) => Transform.translate(
-          offset: Offset(
-            0,
-            math.sin(_float.value * 2 * math.pi + phase * 2.1) * amount,
-          ),
-          child: child,
-        ),
-        child: child,
-      );
+    animation: _float,
+    builder: (context, child) => Transform.translate(
+      offset: Offset(
+        0,
+        math.sin(_float.value * 2 * math.pi + phase * 2.1) * amount,
+      ),
+      child: child,
+    ),
+    child: child,
+  );
 
   @override
   Widget build(BuildContext context) {
@@ -135,8 +135,10 @@ class _ChipCard extends StatelessWidget {
             children: [
               Text(
                 chip.label,
-                style: AppTypography.caption
-                    .copyWith(fontSize: 12, height: 1.25),
+                style: AppTypography.caption.copyWith(
+                  fontSize: 12,
+                  height: 1.25,
+                ),
               ),
               Text(
                 chip.value,
@@ -162,10 +164,10 @@ class _PanelPainter extends CustomPainter {
     canvas.drawRect(
       rect,
       Paint()
-        ..shader = const LinearGradient(
+        ..shader = LinearGradient(
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
-          colors: [Color(0xFF4A86FF), AppColors.brandBlueDeep],
+          colors: [const Color(0xFF4A86FF), AppColors.brandBlueDeep],
         ).createShader(rect),
     );
     final glow = Offset(size.width * 0.95, size.height * 0.05);
@@ -182,7 +184,7 @@ class _PanelPainter extends CustomPainter {
       canvas.drawCircle(
         c,
         size.width * (0.24 + i * 0.13),
-        Paint()..color = AppColors.white.withValues(alpha: 0.06),
+        Paint()..color = AppColors.onBrand.withValues(alpha: 0.06),
       );
     }
   }

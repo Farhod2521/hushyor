@@ -8,9 +8,12 @@ import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 
+import 'package:hushyor/core/l10n/l10n.dart';
 import 'package:hushyor/core/network/api_client.dart';
+import 'package:hushyor/core/settings/app_settings.dart';
 import 'package:hushyor/core/theme/colors.dart';
 import 'package:hushyor/core/theme/spacing.dart';
+import 'package:hushyor/core/theme/theme.dart';
 import 'package:hushyor/core/theme/typography.dart';
 import 'package:hushyor/core/widgets/bento_card.dart';
 import 'package:hushyor/core/widgets/empty_state.dart';
@@ -42,6 +45,10 @@ class _ParentShellState extends State<ParentShell> with WidgetsBindingObserver {
     context.read<DashboardRepository>(),
   )..load();
 
+  /// Ota-ona ekrani ochiq turganda farzand ma'lumoti har daqiqada yangilanadi.
+  Timer? _live;
+  bool _resumed = true;
+
   /// Kontent status bar ostiga kirganmi (har tab uchun alohida).
   final Set<int> _scrolledTabs = {};
 
@@ -61,7 +68,13 @@ class _ParentShellState extends State<ParentShell> with WidgetsBindingObserver {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    childPhoneLinked.addListener(_onRoleChanged);
     unawaited(refreshChildPhoneLinked());
+    _live = Timer.periodic(const Duration(minutes: 1), (_) {
+      if (!_resumed || childPhoneLinked.value) return;
+      unawaited(_dashboard.load());
+      if (_index == 1) setState(() => _appsRefresh++);
+    });
     context.read<ApiClient>().firstName.then((name) {
       if (mounted) setState(() => _parentName = name);
     });
@@ -70,6 +83,8 @@ class _ParentShellState extends State<ParentShell> with WidgetsBindingObserver {
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    childPhoneLinked.removeListener(_onRoleChanged);
+    _live?.cancel();
     unawaited(_dashboard.close());
     super.dispose();
   }
@@ -77,7 +92,15 @@ class _ParentShellState extends State<ParentShell> with WidgetsBindingObserver {
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     // Ilovaga qaytganda farzand telefonidan kelgan yangi ma'lumot ko'rinsin.
-    if (state == AppLifecycleState.resumed) _refresh();
+    _resumed = state == AppLifecycleState.resumed;
+    if (_resumed) _refresh();
+  }
+
+  /// Telefon farzand qurilmasi sifatida ulansa (yoki uzilsa), bosh sahifa
+  /// darhol yangi rolda ochiladi.
+  void _onRoleChanged() {
+    if (!mounted) return;
+    setState(() => _index = 0);
   }
 
   void _refresh() {
@@ -96,7 +119,7 @@ class _ParentShellState extends State<ParentShell> with WidgetsBindingObserver {
     return BlocProvider.value(
       value: _dashboard,
       child: AnnotatedRegion<SystemUiOverlayStyle>(
-        value: SystemUiOverlayStyle.dark,
+        value: AppTheme.overlay,
         // Android "orqaga": avval bosh sahifaga qaytadi.
         child: PopScope(
           canPop: _index == 0,
@@ -114,13 +137,14 @@ class _ParentShellState extends State<ParentShell> with WidgetsBindingObserver {
                       index: _index,
                       children: [
                         // Farzand qurilmasi sifatida ulangan telefonda
-                        // bosh sahifa shu telefonning bugungi ishlatilishi.
+                        // bosh sahifa va ilovalar shu telefonning o'zi.
                         ValueListenableBuilder<bool>(
                           valueListenable: childPhoneLinked,
                           builder: (context, linked, _) => linked
                               ? MyUsagePage(
                                   name: _parentName,
                                   onOpenSettings: () => _go(3),
+                                  onOpenApps: () => _go(1),
                                 )
                               : DashboardPage(
                                   parentName: _parentName,
@@ -128,18 +152,20 @@ class _ParentShellState extends State<ParentShell> with WidgetsBindingObserver {
                                   onOpenApps: () => _go(1),
                                 ),
                         ),
-                        AppsPage(
-                          parentName: _parentName,
-                          onOpenSettings: () => _go(3),
-                          refreshKey: _appsRefresh,
+                        ValueListenableBuilder<bool>(
+                          valueListenable: childPhoneLinked,
+                          builder: (context, linked, _) => linked
+                              ? const MyAppsTab()
+                              : OwnAppsTab(refreshKey: _appsRefresh),
                         ),
-                        const _SoonTab(
-                          title: 'Statistika',
+                        _SoonTab(
+                          title: 'Statistika'.tr,
                           icon: CupertinoIcons.chart_bar_alt_fill,
-                          headline: 'Hafta va oy kesimida',
+                          headline: 'Hafta va oy kesimida'.tr,
                           text:
                               'Ekran vaqti qanday o‘zgarayotganini kunlar '
-                              'va ilovalar bo‘yicha ko‘rasiz.',
+                                      'va ilovalar bo‘yicha ko‘rasiz.'
+                                  .tr,
                         ),
                         _SettingsTab(name: _parentName),
                       ],
@@ -156,26 +182,26 @@ class _ParentShellState extends State<ParentShell> with WidgetsBindingObserver {
             bottomNavigationBar: FloatingNavBar(
               currentIndex: _index,
               onTap: _go,
-              items: const [
+              items: [
                 FloatingNavItem(
                   icon: CupertinoIcons.house,
                   activeIcon: CupertinoIcons.house_fill,
-                  label: 'Bosh sahifa',
+                  label: 'Bosh sahifa'.tr,
                 ),
                 FloatingNavItem(
                   icon: CupertinoIcons.square_grid_2x2,
                   activeIcon: CupertinoIcons.square_grid_2x2_fill,
-                  label: 'Ilovalar',
+                  label: 'Ilovalar'.tr,
                 ),
                 FloatingNavItem(
                   icon: CupertinoIcons.chart_bar,
                   activeIcon: CupertinoIcons.chart_bar_fill,
-                  label: 'Statistika',
+                  label: 'Statistika'.tr,
                 ),
                 FloatingNavItem(
                   icon: CupertinoIcons.gear,
                   activeIcon: CupertinoIcons.gear_solid,
-                  label: 'Sozlamalar',
+                  label: 'Sozlamalar'.tr,
                 ),
               ],
             ),
@@ -254,7 +280,7 @@ class _SoonTab extends StatelessWidget {
           Expanded(
             child: EmptyState(
               icon: icon,
-              chip: 'Tez kunda',
+              chip: 'Tez kunda'.tr,
               title: headline,
               text: text,
             ),
@@ -277,15 +303,60 @@ class _SettingsTab extends StatelessWidget {
       context,
       icon: CupertinoIcons.square_arrow_right,
       tone: BadgeTone.crimson,
-      title: 'Hisobdan chiqasizmi?',
-      text: 'Qayta kirish uchun Telegram orqali tasdiqlash kerak bo‘ladi.',
-      actionLabel: 'Chiqish',
+      title: 'Hisobdan chiqasizmi?'.tr,
+      text: 'Qayta kirish uchun Telegram orqali tasdiqlash kerak bo‘ladi.'.tr,
+      actionLabel: 'Chiqish'.tr,
       actionVariant: HButtonVariant.danger,
-      cancelLabel: 'Bekor qilish',
+      cancelLabel: 'Bekor qilish'.tr,
     );
     if (!ok) return;
     await api.logout();
     router.go('/onboarding');
+  }
+
+  Future<void> _pickLang(BuildContext context) async {
+    final settings = AppSettings.instance;
+    final lang = await showOptionsSheet<AppLang>(
+      context,
+      title: 'Ilova tili'.tr,
+      options: [
+        for (final l in AppLang.values)
+          SheetOption(
+            value: l,
+            label: '${l.title}  ·  ${l.subtitle}',
+            selected: l == settings.lang,
+          ),
+      ],
+    );
+    if (lang != null) await settings.setLang(lang);
+  }
+
+  static String _themeLabel(ThemeMode m) => switch (m) {
+    ThemeMode.system => 'Tizim bo‘yicha'.tr,
+    ThemeMode.light => 'Yorug‘'.tr,
+    ThemeMode.dark => 'Qorong‘i'.tr,
+  };
+
+  Future<void> _pickTheme(BuildContext context) async {
+    final settings = AppSettings.instance;
+    final mode = await showOptionsSheet<ThemeMode>(
+      context,
+      title: 'Mavzu'.tr,
+      options: [
+        for (final (m, icon) in [
+          (ThemeMode.system, CupertinoIcons.device_phone_portrait),
+          (ThemeMode.light, CupertinoIcons.sun_max_fill),
+          (ThemeMode.dark, CupertinoIcons.moon_fill),
+        ])
+          SheetOption(
+            value: m,
+            label: _themeLabel(m),
+            leading: Icon(icon, color: AppColors.brandBlue, size: 22),
+            selected: m == settings.themeMode,
+          ),
+      ],
+    );
+    if (mode != null) await settings.setThemeMode(mode);
   }
 
   @override
@@ -314,7 +385,7 @@ class _SettingsTab extends StatelessWidget {
       physics: const BouncingScrollPhysics(),
       padding: EdgeInsets.only(bottom: FloatingNavBar.clearance(context)),
       children: [
-        const _TabTitle('Sozlamalar'),
+        _TabTitle('Sozlamalar'.tr),
         const SizedBox(height: AppSpacing.xl),
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
@@ -330,7 +401,7 @@ class _SettingsTab extends StatelessWidget {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text(name ?? 'Ota-ona', style: AppTypography.h3),
+                          Text(name ?? 'Ota-ona'.tr, style: AppTypography.h3),
                           const SizedBox(height: AppSpacing.xs),
                           Row(
                             children: [
@@ -342,7 +413,7 @@ class _SettingsTab extends StatelessWidget {
                               const SizedBox(width: 6),
                               Flexible(
                                 child: Text(
-                                  'Telegram orqali tasdiqlangan',
+                                  'Telegram orqali tasdiqlangan'.tr,
                                   style: AppTypography.caption.copyWith(
                                     color: AppColors.slate,
                                   ),
@@ -356,65 +427,85 @@ class _SettingsTab extends StatelessWidget {
                   ],
                 ),
               ),
-              const SectionLabel('Bu telefon'),
+              SectionLabel('Bu telefon'.tr),
               const MyCodeCard(),
-              const SectionLabel('Farzandlar va qurilmalar'),
-              BlocBuilder<DashboardCubit, DashboardState>(
-                builder: (context, state) {
-                  final children = state is DashboardLoaded
-                      ? state.children
-                      : const <ChildProfile>[];
-                  return HGroup(
-                    rows: [
-                      for (final (i, c) in children.indexed)
-                        HRow(
-                          icon: CupertinoIcons.device_phone_portrait,
-                          tone: PersonAvatar.toneAt(i),
-                          label: c.name,
-                          value: presenceLabel(c),
-                          onTap: () => openChildDevices(
-                            context,
-                            childId: c.id,
-                            childName: c.name,
+              // Farzand telefonida farzand qo'shish va ulash bo'limi yo'q.
+              ValueListenableBuilder<bool>(
+                valueListenable: childPhoneLinked,
+                builder: (context, linked, _) => linked
+                    ? const SizedBox.shrink()
+                    : Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          SectionLabel('Farzandlar va qurilmalar'.tr),
+                          BlocBuilder<DashboardCubit, DashboardState>(
+                            builder: (context, state) {
+                              final children = state is DashboardLoaded
+                                  ? state.children
+                                  : const <ChildProfile>[];
+                              return HGroup(
+                                rows: [
+                                  for (final (i, c) in children.indexed)
+                                    HRow(
+                                      icon:
+                                          CupertinoIcons.device_phone_portrait,
+                                      tone: PersonAvatar.toneAt(i),
+                                      label: c.name,
+                                      value: presenceLabel(c),
+                                      onTap: () => openChildDevices(
+                                        context,
+                                        childId: c.id,
+                                        childName: c.name,
+                                      ),
+                                    ),
+                                  HRow(
+                                    icon: CupertinoIcons.person_badge_plus_fill,
+                                    tone: BadgeTone.green,
+                                    label: 'Farzand qo‘shish'.tr,
+                                    onTap: () => startAddChild(context),
+                                  ),
+                                  HRow(
+                                    icon: CupertinoIcons.question_circle_fill,
+                                    tone: BadgeTone.violet,
+                                    label:
+                                        'Farzand telefonini qanday ulash?'.tr,
+                                    onTap: () => showKidsAppHelp(context),
+                                  ),
+                                ],
+                              );
+                            },
                           ),
-                        ),
-                      HRow(
-                        icon: CupertinoIcons.person_badge_plus_fill,
-                        tone: BadgeTone.green,
-                        label: 'Farzand qo‘shish',
-                        onTap: () => startAddChild(context),
+                        ],
                       ),
-                      HRow(
-                        icon: CupertinoIcons.question_circle_fill,
-                        tone: BadgeTone.violet,
-                        label: 'Farzand telefonini qanday ulash?',
-                        onTap: () => showKidsAppHelp(context),
-                      ),
-                    ],
-                  );
-                },
               ),
-              const SectionLabel('Ilova'),
+              SectionLabel('Ilova'.tr),
               HGroup(
                 rows: [
                   soon(
                     CupertinoIcons.bell_fill,
                     BadgeTone.orange,
-                    'Bildirishnomalar',
-                    'Qaysi signallar telefoningizga kelishini tanlaysiz.',
+                    'Bildirishnomalar'.tr,
+                    'Qaysi signallar telefoningizga kelishini tanlaysiz.'.tr,
                   ),
-                  soon(
-                    CupertinoIcons.textformat,
-                    BadgeTone.blue,
-                    'Til',
-                    'Ilovani rus tilida ham ishlatish mumkin bo‘ladi.',
-                    value: 'O‘zbekcha',
+                  HRow(
+                    icon: CupertinoIcons.textformat,
+                    tone: BadgeTone.blue,
+                    label: 'Ilova tili'.tr,
+                    value: AppSettings.instance.lang.title,
+                    onTap: () => _pickLang(context),
+                  ),
+                  HRow(
+                    icon: CupertinoIcons.moon_fill,
+                    tone: BadgeTone.violet,
+                    label: 'Mavzu'.tr,
+                    value: _themeLabel(AppSettings.instance.themeMode),
+                    onTap: () => _pickTheme(context),
                   ),
                   soon(
                     CupertinoIcons.chat_bubble_2_fill,
                     BadgeTone.cyan,
-                    'Yordam',
-                    'Savollaringizga Telegram orqali javob beramiz.',
+                    'Yordam'.tr,
+                    'Savollaringizga Telegram orqali javob beramiz.'.tr,
                   ),
                 ],
               ),
@@ -423,7 +514,7 @@ class _SettingsTab extends StatelessWidget {
                 onTap: () => _logout(context),
                 padding: const EdgeInsets.symmetric(vertical: 18),
                 child: Text(
-                  'Hisobdan chiqish',
+                  'Hisobdan chiqish'.tr,
                   textAlign: TextAlign.center,
                   style: AppTypography.body.copyWith(
                     color: AppColors.crimson,
@@ -432,7 +523,7 @@ class _SettingsTab extends StatelessWidget {
                 ),
               ),
               const SizedBox(height: AppSpacing.xl),
-              const Text(
+              Text(
                 'Hushyor 0.1.0',
                 textAlign: TextAlign.center,
                 style: AppTypography.caption,

@@ -29,12 +29,16 @@ class DashboardLoaded extends DashboardState {
     required this.children,
     required this.selectedId,
     required this.summary,
+    this.summaries = const {},
     this.summaryLoading = false,
   });
 
   final List<ChildProfile> children;
   final String selectedId;
   final DashboardSummary summary;
+
+  /// Har bir farzandning bugungi ma'lumoti (bosh sahifa ro'yxati uchun).
+  final Map<String, DashboardSummary> summaries;
   final bool summaryLoading;
 
   ChildProfile get selected => children.firstWhere((c) => c.id == selectedId);
@@ -43,16 +47,24 @@ class DashboardLoaded extends DashboardState {
     String? selectedId,
     DashboardSummary? summary,
     bool? summaryLoading,
-  }) =>
-      DashboardLoaded(
-        children: children,
-        selectedId: selectedId ?? this.selectedId,
-        summary: summary ?? this.summary,
-        summaryLoading: summaryLoading ?? this.summaryLoading,
-      );
+  }) => DashboardLoaded(
+    children: children,
+    selectedId: selectedId ?? this.selectedId,
+    summary: summary ?? this.summary,
+    summaries: summary == null
+        ? summaries
+        : {...summaries, selectedId ?? this.selectedId: summary},
+    summaryLoading: summaryLoading ?? this.summaryLoading,
+  );
 
   @override
-  List<Object?> get props => [children, selectedId, summary, summaryLoading];
+  List<Object?> get props => [
+    children,
+    selectedId,
+    summary,
+    summaries,
+    summaryLoading,
+  ];
 }
 
 enum LockResult { sent, failed }
@@ -71,15 +83,19 @@ class DashboardCubit extends Cubit<DashboardState> {
         emit(const DashboardEmpty());
         return;
       }
-      final keep = previous is DashboardLoaded &&
+      final keep =
+          previous is DashboardLoaded &&
           children.any((c) => c.id == previous.selectedId);
       final selectedId = keep ? previous.selectedId : children.first.id;
-      final summary = await _repo.summary(selectedId);
+      // Har bir farzandning bugungi holati parallel yuklanadi.
+      final list = await Future.wait(children.map((c) => _repo.summary(c.id)));
+      final summaries = {for (final (i, c) in children.indexed) c.id: list[i]};
       emit(
         DashboardLoaded(
           children: children,
           selectedId: selectedId,
-          summary: summary,
+          summary: summaries[selectedId]!,
+          summaries: summaries,
         ),
       );
     } on Exception {
@@ -90,7 +106,12 @@ class DashboardCubit extends Cubit<DashboardState> {
   Future<void> selectChild(String id) async {
     final s = state;
     if (s is! DashboardLoaded || s.selectedId == id) return;
-    emit(s.copyWith(selectedId: id, summaryLoading: true));
+    final cached = s.summaries[id];
+    if (cached != null) {
+      emit(s.copyWith(selectedId: id, summary: cached));
+    } else {
+      emit(s.copyWith(selectedId: id, summaryLoading: true));
+    }
     try {
       final summary = await _repo.summary(id);
       final now = state;

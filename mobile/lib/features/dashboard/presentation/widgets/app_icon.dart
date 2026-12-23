@@ -75,7 +75,7 @@ class AppIcon extends StatelessWidget {
           height: size,
           alignment: Alignment.center,
           decoration: BoxDecoration(
-            color: AppColors.white,
+            color: AppColors.onBrand,
             borderRadius: radius,
             border: Border.all(color: AppColors.hairline),
           ),
@@ -88,7 +88,7 @@ class AppIcon extends StatelessWidget {
             ),
             child: Icon(
               Icons.play_arrow_rounded,
-              color: AppColors.white,
+              color: AppColors.onBrand,
               size: size * 0.42,
             ),
           ),
@@ -105,7 +105,7 @@ class AppIcon extends StatelessWidget {
             padding: EdgeInsets.only(right: size * 0.05),
             child: Icon(
               CupertinoIcons.paperplane_fill,
-              color: AppColors.white,
+              color: AppColors.onBrand,
               size: size * 0.5,
             ),
           ),
@@ -139,7 +139,7 @@ class AppIcon extends StatelessWidget {
               ),
               Icon(
                 Icons.music_note_rounded,
-                color: AppColors.white,
+                color: AppColors.onBrand,
                 size: size * 0.62,
               ),
             ],
@@ -159,7 +159,7 @@ class AppIcon extends StatelessWidget {
           ),
           child: Icon(
             CupertinoIcons.phone_fill,
-            color: AppColors.white,
+            color: AppColors.onBrand,
             size: size * 0.5,
           ),
         );
@@ -184,7 +184,7 @@ class _CameraPainter extends CustomPainter {
     final line = Paint()
       ..style = PaintingStyle.stroke
       ..strokeWidth = s * 0.07
-      ..color = AppColors.white;
+      ..color = AppColors.onBrand;
     canvas
       ..drawRRect(
         RRect.fromRectAndRadius(
@@ -197,7 +197,7 @@ class _CameraPainter extends CustomPainter {
       ..drawCircle(
         c + Offset(s * 0.165, -s * 0.165),
         s * 0.038,
-        Paint()..color = AppColors.white,
+        Paint()..color = AppColors.onBrand,
       );
   }
 

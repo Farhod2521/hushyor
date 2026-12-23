@@ -31,17 +31,33 @@ class AppUsage extends Equatable {
     required this.minutes,
     this.packageName,
     this.iconBase64,
+    this.launches = 0,
+    this.ruleMode,
+    this.ruleLimitMinutes,
   });
 
   final String name;
   final int minutes;
   final String? packageName;
+  final int launches;
+
+  /// Ota-ona qoidasi: 'blocked', 'limited' yoki null (ruxsat).
+  final String? ruleMode;
+  final int? ruleLimitMinutes;
 
   /// Farzand telefonidan kelgan PNG ikonka.
   final String? iconBase64;
 
   @override
-  List<Object?> get props => [name, minutes, packageName, iconBase64];
+  List<Object?> get props => [
+    name,
+    minutes,
+    packageName,
+    iconBase64,
+    launches,
+    ruleMode,
+    ruleLimitMinutes,
+  ];
 }
 
 /// Bir soat ichidagi ishlatish, daqiqada.
@@ -86,6 +102,12 @@ class DashboardSummary extends Equatable {
     this.webFilterOn = false,
     this.isSample = false,
     this.paired = true,
+    this.deviceName,
+    this.deviceModel,
+    this.androidSdk,
+    this.launches = 0,
+    this.firstUseHour,
+    this.guardOn = true,
   });
 
   final List<HourUsage> hours;
@@ -116,6 +138,24 @@ class DashboardSummary extends Equatable {
   /// Farzandga telefon ulanganmi.
   final bool paired;
 
+  /// Ulangan telefon nomi: "Xiaomi", "Samsung".
+  final String? deviceName;
+
+  /// To'liq nomi: "Xiaomi 23090RA98G".
+  final String? deviceModel;
+
+  /// Android SDK raqami (34 → Android 14).
+  final int? androidSdk;
+
+  /// Bugun ilovalar necha marta ochilgan.
+  final int launches;
+
+  /// Bugun telefon birinchi ishlatilgan soat (0–23).
+  final int? firstUseHour;
+
+  /// Telefonda "Hushyor himoyasi" yoqilgan: bloklash va saytlar ishlaydi.
+  final bool guardOn;
+
   int get socialMinutes => hours.fold(0, (s, h) => s + h.social);
   int get gamesMinutes => hours.fold(0, (s, h) => s + h.games);
   int get videoMinutes => hours.fold(0, (s, h) => s + h.video);
@@ -140,6 +180,12 @@ class DashboardSummary extends Equatable {
     webFilterOn,
     isSample,
     paired,
+    deviceName,
+    deviceModel,
+    androidSdk,
+    launches,
+    firstUseHour,
+    guardOn,
   ];
 }
 

@@ -48,6 +48,30 @@ class ApiAppsRepository implements AppsRepository {
   }
 
   @override
+  Future<List<SiteVisit>> sites(String childId) async {
+    try {
+      final resp = await _api.dio.get<Map<String, dynamic>>(
+        '/children/$childId/sites',
+      );
+      return [
+        for (final raw in resp.data!['sites'] as List<dynamic>)
+          if (raw is Map<String, dynamic>)
+            SiteVisit(
+              domain: raw['domain'] as String,
+              visits: (raw['visits'] as num?)?.toInt() ?? 0,
+              seconds: (raw['seconds'] as num?)?.toInt() ?? 0,
+              browserLabel: raw['browser_label'] as String?,
+              lastAt: DateTime.tryParse(
+                raw['last_at'] as String? ?? '',
+              )?.toLocal(),
+            ),
+      ];
+    } on DioException catch (e) {
+      throw ApiClient.fromDio(e);
+    }
+  }
+
+  @override
   Future<void> setBlocked(
     String childId,
     String packageName, {

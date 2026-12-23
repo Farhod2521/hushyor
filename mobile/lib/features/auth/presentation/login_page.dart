@@ -5,9 +5,11 @@ import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 
+import 'package:hushyor/core/l10n/l10n.dart';
 import 'package:hushyor/core/network/api_client.dart';
 import 'package:hushyor/core/theme/colors.dart';
 import 'package:hushyor/core/theme/spacing.dart';
+import 'package:hushyor/core/theme/theme.dart';
 import 'package:hushyor/core/theme/typography.dart';
 import 'package:hushyor/core/widgets/bento_card.dart';
 import 'package:hushyor/core/widgets/empty_state.dart';
@@ -36,7 +38,7 @@ class _LoginView extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return AnnotatedRegion<SystemUiOverlayStyle>(
-      value: SystemUiOverlayStyle.dark,
+      value: AppTheme.overlay,
       child: Scaffold(
         body: SoftBackground(
           child: SafeArea(
@@ -75,7 +77,7 @@ class _LoginView extends StatelessWidget {
                               Reveal(
                                 order: 1,
                                 child: Text(
-                                  'Telegram orqali kiring',
+                                  'Telegram orqali kiring'.tr,
                                   textAlign: TextAlign.center,
                                   style: AppTypography.h1.copyWith(
                                     fontSize: 29,
@@ -87,10 +89,11 @@ class _LoginView extends StatelessWidget {
                               Reveal(
                                 order: 2,
                                 child: Text(
-                                  'Parol kerak emas, bir daqiqada tayyor.',
+                                  'Parol kerak emas, bir daqiqada tayyor.'.tr,
                                   textAlign: TextAlign.center,
-                                  style: AppTypography.body
-                                      .copyWith(color: AppColors.slate),
+                                  style: AppTypography.body.copyWith(
+                                    color: AppColors.slate,
+                                  ),
                                 ),
                               ),
                               const SizedBox(height: AppSpacing.xxl),
@@ -116,10 +119,10 @@ class _LoginView extends StatelessWidget {
 class _Steps extends StatelessWidget {
   const _Steps();
 
-  static const _items = [
-    'Telegram’da botimiz ochiladi',
-    'Telefon raqamingizni yuborasiz',
-    'Ilovaga qaytasiz, tayyor',
+  static List<String> get _items => [
+    'Telegram’da botimiz ochiladi'.tr,
+    'Telefon raqamingizni yuborasiz'.tr,
+    'Ilovaga qaytasiz, tayyor'.tr,
   ];
 
   @override
@@ -133,8 +136,8 @@ class _Steps extends StatelessWidget {
         children: [
           for (final (i, t) in _items.indexed) ...[
             if (i > 0)
-              const Padding(
-                padding: EdgeInsets.only(left: 46),
+              Padding(
+                padding: const EdgeInsets.only(left: 46),
                 child: Divider(height: 1, color: AppColors.hairline),
               ),
             Padding(
@@ -145,7 +148,7 @@ class _Steps extends StatelessWidget {
                     width: 30,
                     height: 30,
                     alignment: Alignment.center,
-                    decoration: const BoxDecoration(
+                    decoration: BoxDecoration(
                       color: AppColors.periwinkle,
                       shape: BoxShape.circle,
                     ),
@@ -162,8 +165,9 @@ class _Steps extends StatelessWidget {
                   Expanded(
                     child: Text(
                       t,
-                      style: AppTypography.bodySmall
-                          .copyWith(fontWeight: FontWeight.w500),
+                      style: AppTypography.bodySmall.copyWith(
+                        fontWeight: FontWeight.w500,
+                      ),
                     ),
                   ),
                 ],
@@ -186,74 +190,74 @@ class _Actions extends StatelessWidget {
     final cubit = context.read<LoginCubit>();
     final s = state;
     Widget start(String label, {bool loading = false}) => HButton(
-          label: label,
-          icon: CupertinoIcons.paperplane_fill,
-          loading: loading,
-          onPressed: cubit.startLogin,
-        );
+      label: label,
+      icon: CupertinoIcons.paperplane_fill,
+      loading: loading,
+      onPressed: cubit.startLogin,
+    );
 
     return switch (s) {
-      LoginIdle() => start('Telegram orqali kirish'),
-      LoginStarting() => start('Telegram orqali kirish', loading: true),
+      LoginIdle() => start('Telegram orqali kirish'.tr),
+      LoginStarting() => start('Telegram orqali kirish'.tr, loading: true),
       LoginWaiting() => Column(
-          children: [
-            const _Note(
-              icon: CupertinoActivityIndicator(color: AppColors.brandBlue),
-              text: 'Telegram’da tasdiqlashingizni kutyapmiz…',
-            ),
-            const SizedBox(height: AppSpacing.md),
-            HButton(
-              label: 'Telegram’ni qayta ochish',
-              variant: HButtonVariant.secondary,
-              onPressed: () => cubit.openBot(s.botUrl),
-            ),
-          ],
-        ),
-      LoginExpired() => Column(
-          children: [
-            const _Note(
-              icon: Icon(
-                CupertinoIcons.clock_fill,
-                color: AppColors.chartVideo,
-                size: 20,
-              ),
-              text: 'Havola muddati tugadi. Yangisini oching.',
-            ),
-            const SizedBox(height: AppSpacing.md),
-            start('Qayta urinish'),
-          ],
-        ),
-      LoginFailure(:final code, :final detail) => Column(
-          children: [
-            _Note(
-              icon: const Icon(
-                CupertinoIcons.exclamationmark_circle_fill,
-                color: AppColors.crimson,
-                size: 20,
-              ),
-              text: code == 'NETWORK_ERROR'
-                  ? 'Serverga ulanib bo‘lmadi. Internetni tekshiring.'
-                  : 'Kirib bo‘lmadi. Qayta urinib ko‘ring.',
-            ),
-            const SizedBox(height: AppSpacing.sm),
-            Text(
-              '${context.read<ApiClient>().dio.options.baseUrl}\n'
-              '$code ${detail ?? ''}',
-              textAlign: TextAlign.center,
-              style: AppTypography.caption.copyWith(fontSize: 11),
-            ),
-            const SizedBox(height: AppSpacing.md),
-            start('Qayta urinish'),
-          ],
-        ),
-      LoginSuccess() => const _Note(
-          icon: Icon(
-            CupertinoIcons.checkmark_circle_fill,
-            color: AppColors.green,
-            size: 22,
+        children: [
+          _Note(
+            icon: CupertinoActivityIndicator(color: AppColors.brandBlue),
+            text: 'Telegram’da tasdiqlashingizni kutyapmiz…'.tr,
           ),
-          text: 'Tasdiqlandi',
+          const SizedBox(height: AppSpacing.md),
+          HButton(
+            label: 'Telegram’ni qayta ochish'.tr,
+            variant: HButtonVariant.secondary,
+            onPressed: () => cubit.openBot(s.botUrl),
+          ),
+        ],
+      ),
+      LoginExpired() => Column(
+        children: [
+          _Note(
+            icon: Icon(
+              CupertinoIcons.clock_fill,
+              color: AppColors.chartVideo,
+              size: 20,
+            ),
+            text: 'Havola muddati tugadi. Yangisini oching.'.tr,
+          ),
+          const SizedBox(height: AppSpacing.md),
+          start('Qayta urinish'.tr),
+        ],
+      ),
+      LoginFailure(:final code, :final detail) => Column(
+        children: [
+          _Note(
+            icon: Icon(
+              CupertinoIcons.exclamationmark_circle_fill,
+              color: AppColors.crimson,
+              size: 20,
+            ),
+            text: code == 'NETWORK_ERROR'
+                ? 'Serverga ulanib bo‘lmadi. Internetni tekshiring.'.tr
+                : 'Kirib bo‘lmadi. Qayta urinib ko‘ring.'.tr,
+          ),
+          const SizedBox(height: AppSpacing.sm),
+          Text(
+            '${context.read<ApiClient>().dio.options.baseUrl}\n'
+            '$code ${detail ?? ''}',
+            textAlign: TextAlign.center,
+            style: AppTypography.caption.copyWith(fontSize: 11),
+          ),
+          const SizedBox(height: AppSpacing.md),
+          start('Qayta urinish'.tr),
+        ],
+      ),
+      LoginSuccess() => _Note(
+        icon: Icon(
+          CupertinoIcons.checkmark_circle_fill,
+          color: AppColors.green,
+          size: 22,
         ),
+        text: 'Tasdiqlandi'.tr,
+      ),
     };
   }
 }
@@ -276,8 +280,9 @@ class _Note extends StatelessWidget {
           Flexible(
             child: Text(
               text,
-              style: AppTypography.bodySmall
-                  .copyWith(fontWeight: FontWeight.w500),
+              style: AppTypography.bodySmall.copyWith(
+                fontWeight: FontWeight.w500,
+              ),
             ),
           ),
         ],

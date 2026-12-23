@@ -19,6 +19,7 @@ from app.models.app_rule import AppRule
 from app.models.child import Child
 from app.models.device import Device
 from app.models.installed_app import InstalledApp
+from app.models.site_visit import SiteVisit
 from app.models.usage_daily import UsageDaily, UsageHourly
 from app.services.app_catalog import categorize, looks_like_gambling
 from app.services.pairing_store import PairingStore
@@ -287,6 +288,66 @@ async def post_usage(body: UsageIn, device: CurrentDevice, session: SESSION) -> 
     await session.commit()
 
 
+# --- Saytlar ---------------------------------------------------------------------
+
+MAX_SITES = 500
+DOMAIN_RE = r"^[a-z0-9.-]{1,253}$"
+
+
+class SiteItem(BaseModel):
+    domain: str = Field(pattern=DOMAIN_RE)
+    visits: int = Field(default=0, ge=0, le=100_000)
+    seconds: int = Field(default=0, ge=0, le=86_400)
+    browser: str | None = Field(default=None, max_length=128)
+    first_at: datetime | None = None
+    last_at: datetime | None = None
+
+
+class SitesIn(BaseModel):
+    day: date
+    items: list[SiteItem] = Field(max_length=MAX_SITES)
+
+
+@router.post("/device/sites", status_code=204)
+async def post_sites(body: SitesIn, device: CurrentDevice, session: SESSION) -> None:
+    """Brauzerda ochilgan saytlar: kunning to'liq ro'yxati (upsert)."""
+    today = datetime.now(UTC).date()
+    if abs((body.day - today).days) > 2:
+        raise HTTPException(status_code=422, detail={
+            "code": "BAD_DAY", "message": "Faqat oxirgi kunlar uchun yuboriladi",
+        })
+    await lock_device(session, device)
+    if body.items:
+        stmt = insert(SiteVisit).values([
+            {
+                "device_id": device.id,
+                "day": body.day,
+                "domain": i.domain,
+                "visits": i.visits,
+                "seconds": i.seconds,
+                "browser": i.browser,
+                "first_at": i.first_at,
+                "last_at": i.last_at,
+            }
+            for i in body.items
+        ])
+        await session.execute(
+            stmt.on_conflict_do_update(
+                index_elements=["device_id", "day", "domain"],
+                set_={
+                    "visits": stmt.excluded.visits,
+                    "seconds": stmt.excluded.seconds,
+                    "browser": stmt.excluded.browser,
+                    "first_at": stmt.excluded.first_at,
+                    "last_at": stmt.excluded.last_at,
+                    "updated_at": datetime.now(UTC),
+                },
+            )
+        )
+    device.last_seen_at = datetime.now(UTC)
+    await session.commit()
+
+
 # --- Qoidalar (§8.6) ------------------------------------------------------------
 
 
@@ -297,9 +358,16 @@ class PolicyApp(BaseModel):
     days: int = 127
 
 
+class PolicyChild(BaseModel):
+    name: str
+    avatar: str
+
+
 class PolicyOut(BaseModel):
     version: int
     timezone: str = "Asia/Tashkent"
+    # Farzand telefonidagi bosh sahifa uchun: ota-ona qo'ygan ism va avatar.
+    child: PolicyChild | None = None
     apps: list[PolicyApp]
 
 
@@ -316,7 +384,8 @@ async def get_policy(
         raise HTTPException(status_code=404, detail={
             "code": "CHILD_NOT_FOUND", "message": "Farzand topilmadi",
         })
-    etag = f'"{child.policy_version}"'
+    # "c" — javobga farzand ma'lumoti qo'shilgan; eski nusxalar qayta olinadi.
+    etag = f'"c{child.policy_version}"'
     if if_none_match == etag:
         return Response(status_code=304, headers={"ETag": etag})
     rules = await session.scalars(
@@ -325,6 +394,7 @@ async def get_policy(
     response.headers["ETag"] = etag
     return PolicyOut(
         version=child.policy_version,
+        child=PolicyChild(name=child.name, avatar=child.avatar),
         apps=[
             PolicyApp(
                 package=r.package_name,

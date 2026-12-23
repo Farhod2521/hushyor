@@ -82,6 +82,9 @@ class ApiDashboardRepository implements DashboardRepository {
               minutes: min(a['seconds']),
               packageName: a['package_name'] as String?,
               iconBase64: a['icon_base64'] as String?,
+              launches: (a['launches'] as num?)?.toInt() ?? 0,
+              ruleMode: a['rule_mode'] as String?,
+              ruleLimitMinutes: (a['rule_limit_minutes'] as num?)?.toInt(),
             ),
           ),
       ],
@@ -91,6 +94,12 @@ class ApiDashboardRepository implements DashboardRepository {
       lastSeenMinutes: _minutesSince(device?['last_seen_at'] as String?),
       batteryPercent: (device?['battery_level'] as num?)?.toInt(),
       paired: device != null,
+      deviceName: _deviceName(device),
+      deviceModel: _deviceModel(device),
+      androidSdk: (device?['os_version'] as num?)?.toInt(),
+      launches: (j['launches'] as num?)?.toInt() ?? 0,
+      firstUseHour: (j['first_use_hour'] as num?)?.toInt(),
+      guardOn: device == null || device['accessibility'] == true,
     );
   }
 
@@ -99,6 +108,27 @@ class ApiDashboardRepository implements DashboardRepository {
     // TODO(M4): POST /children/{id}/commands backend'da hali yo'q.
     throw ApiError(code: 'NOT_IMPLEMENTED');
   }
+}
+
+/// "Xiaomi", "Samsung" — ishlab chiqaruvchi, bo'lmasa model.
+String? _deviceName(Map<String, dynamic>? device) {
+  final maker = (device?['manufacturer'] as String?)?.trim() ?? '';
+  final model = (device?['model'] as String?)?.trim() ?? '';
+  final name = maker.isNotEmpty ? maker : model;
+  if (name.isEmpty) return null;
+  return name[0].toUpperCase() + name.substring(1);
+}
+
+/// "Xiaomi 23090RA98G". Model ishlab chiqaruvchi bilan boshlansa,
+/// takrorlanmaydi.
+String? _deviceModel(Map<String, dynamic>? device) {
+  final maker = _deviceName(device);
+  final model = (device?['model'] as String?)?.trim() ?? '';
+  if (maker == null) return null;
+  if (model.isEmpty || model.toLowerCase().startsWith(maker.toLowerCase())) {
+    return model.isEmpty ? maker : model;
+  }
+  return '$maker $model';
 }
 
 int? _minutesSince(String? iso) {

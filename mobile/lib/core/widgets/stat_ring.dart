@@ -82,7 +82,7 @@ class _RingsPainter extends CustomPainter {
             begin: Alignment.topRight,
             end: Alignment.bottomLeft,
             colors: [
-              Color.lerp(ring.color, AppColors.white, 0.25)!,
+              Color.lerp(ring.color, AppColors.onBrand, 0.25)!,
               ring.color,
             ],
           ).createShader(rect),

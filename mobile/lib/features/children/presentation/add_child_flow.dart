@@ -6,11 +6,15 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
+import 'package:hushyor/core/l10n/l10n.dart';
 import 'package:hushyor/core/network/api_client.dart';
 import 'package:hushyor/core/theme/colors.dart';
 import 'package:hushyor/core/theme/spacing.dart';
+import 'package:hushyor/core/theme/theme.dart';
 import 'package:hushyor/core/theme/typography.dart';
+import 'package:hushyor/core/utils/formatters.dart';
 import 'package:hushyor/core/widgets/bento_card.dart';
+import 'package:hushyor/core/widgets/child_avatar.dart';
 import 'package:hushyor/core/widgets/h_button.dart';
 import 'package:hushyor/core/widgets/h_sheet.dart';
 import 'package:hushyor/core/widgets/icon_badge.dart';
@@ -20,7 +24,8 @@ import 'package:hushyor/features/children/data/children_api.dart';
 import 'package:hushyor/features/dashboard/presentation/dashboard_cubit.dart';
 import 'package:hushyor/features/link/link_api.dart';
 
-/// "Farzand qo'shish": farzand telefonidagi kod + ismi. Tugagach ro'yxat
+/// "Farzand qo'shish": farzand telefonidagi kod, yili va avatari (ism
+/// telefon egasining Telegram ismidan olinadi). Tugagach ro'yxat
 /// yangilanadi.
 Future<void> startAddChild(BuildContext context) async {
   final api = LinkApi(context.read<ApiClient>());
@@ -58,7 +63,7 @@ class _Scaffold extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return AnnotatedRegion<SystemUiOverlayStyle>(
-      value: SystemUiOverlayStyle.dark,
+      value: AppTheme.overlay,
       child: Scaffold(
         body: SoftBackground(
           child: SafeArea(
@@ -109,30 +114,94 @@ class _AddChildPage extends StatefulWidget {
 }
 
 class _AddChildPageState extends State<_AddChildPage> {
-  final _name = TextEditingController();
   final _code = TextEditingController();
   final int _thisYear = DateTime.now().year;
   late int _year = _thisYear - 10;
-  String _avatar = 'boy_1';
+  bool _girl = false;
+  String _avatar = boyAvatars.first;
   bool _busy = false;
   String? _error;
 
   @override
   void dispose() {
-    _name.dispose();
     _code.dispose();
     super.dispose();
   }
 
+  void _setGirl(bool girl) {
+    if (girl == _girl) return;
+    setState(() {
+      _girl = girl;
+      _avatar = (girl ? girlAvatars : boyAvatars).first;
+    });
+  }
+
+  Future<void> _pickYear() async {
+    final years = [for (var y = _thisYear - 2; y >= 2000; y--) y];
+    var picked = _year;
+    final ok = await showModalBottomSheet<bool>(
+      context: context,
+      backgroundColor: AppColors.white,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+      ),
+      builder: (context) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(
+            AppSpacing.xl,
+            AppSpacing.lg,
+            AppSpacing.xl,
+            AppSpacing.lg,
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(
+                'Tug‘ilgan yili'.tr,
+                textAlign: TextAlign.center,
+                style: AppTypography.h3,
+              ),
+              SizedBox(
+                height: 200,
+                child: CupertinoPicker(
+                  itemExtent: 44,
+                  scrollController: FixedExtentScrollController(
+                    initialItem: years.indexOf(_year),
+                  ),
+                  onSelectedItemChanged: (i) => picked = years[i],
+                  children: [
+                    for (final y in years)
+                      Center(
+                        child: Text(
+                          trf('{0}  ·  {1} yosh', [y, _thisYear - y]),
+                          style: AppTypography.body.copyWith(
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: AppSpacing.md),
+              HButton(
+                label: 'Tayyor'.tr,
+                onPressed: () => Navigator.of(context).pop(true),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+    if (ok ?? false) setState(() => _year = picked);
+  }
+
   Future<void> _submit() async {
-    final name = _name.text.trim();
     final code = _code.text;
     if (code.length != linkCodeLength) {
-      setState(() => _error = 'Farzand telefonidagi 6 belgili kodni kiriting');
-      return;
-    }
-    if (name.isEmpty) {
-      setState(() => _error = 'Ismini kiriting');
+      setState(
+        () => _error = 'Farzand telefonidagi 6 belgili kodni kiriting'.tr,
+      );
       return;
     }
     setState(() {
@@ -140,15 +209,18 @@ class _AddChildPageState extends State<_AddChildPage> {
       _error = null;
     });
     try {
-      await widget.api.link(
+      final child = await widget.api.link(
         code: code,
-        name: name,
         birthYear: _year,
         avatar: _avatar,
       );
       if (!mounted) return;
       await Navigator.of(context).pushReplacement(
-        MaterialPageRoute<void>(builder: (_) => _LinkedPage(childName: name)),
+        MaterialPageRoute<void>(
+          builder: (_) => _LinkedPage(
+            childName: child.name.isEmpty ? 'Farzandingiz'.tr : child.name,
+          ),
+        ),
       );
     } on ApiError catch (e) {
       setState(() {
@@ -160,108 +232,75 @@ class _AddChildPageState extends State<_AddChildPage> {
 
   @override
   Widget build(BuildContext context) {
+    TextStyle label() => AppTypography.body.copyWith(
+      color: AppColors.slate,
+      fontWeight: FontWeight.w600,
+    );
+    final avatars = _girl ? girlAvatars : boyAvatars;
     return _Scaffold(
-      title: 'Farzand qo‘shish',
+      title: 'Farzand qo‘shish'.tr,
       child: ListView(
-        padding: const EdgeInsets.all(AppSpacing.xl),
+        padding: const EdgeInsets.fromLTRB(
+          AppSpacing.lg,
+          AppSpacing.xs,
+          AppSpacing.lg,
+          AppSpacing.xl,
+        ),
         children: [
           Text(
-            'Farzand telefonidagi kod',
-            style: AppTypography.caption.copyWith(fontSize: 14),
+            'Farzandingiz telefonidagi ulanish kodini kiriting'.tr,
+            style: AppTypography.bodySmall.copyWith(color: AppColors.slate),
           ),
-          const SizedBox(height: AppSpacing.sm),
-          _CodeField(controller: _code),
-          const SizedBox(height: AppSpacing.sm),
+          const SizedBox(height: AppSpacing.md),
+          _CodeField(controller: _code, onSubmitted: (_) => _submit()),
+          const SizedBox(height: AppSpacing.md),
           const _WhereIsCode(),
           const SizedBox(height: AppSpacing.xl),
-          Text('Ismi', style: AppTypography.caption.copyWith(fontSize: 14)),
+          Text('Tug‘ilgan yili'.tr, style: label()),
           const SizedBox(height: AppSpacing.sm),
-          TextField(
-            controller: _name,
-            textCapitalization: TextCapitalization.words,
-            maxLength: 64,
-            style: AppTypography.body,
-            decoration: InputDecoration(
-              hintText: 'Masalan, Ali',
-              counterText: '',
-              filled: true,
-              fillColor: AppColors.white,
-              border: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(18),
-                borderSide: const BorderSide(color: AppColors.hairline),
-              ),
-              enabledBorder: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(18),
-                borderSide: const BorderSide(color: AppColors.hairline),
-              ),
-            ),
-          ),
+          _YearField(year: _year, age: _thisYear - _year, onTap: _pickYear),
           const SizedBox(height: AppSpacing.xl),
-          Text(
-            'Tug‘ilgan yili',
-            style: AppTypography.caption.copyWith(fontSize: 14),
-          ),
-          const SizedBox(height: AppSpacing.sm),
-          BentoCard(
-            padding: const EdgeInsets.symmetric(
-              horizontal: AppSpacing.lg,
-              vertical: AppSpacing.xs,
-            ),
-            child: DropdownButtonHideUnderline(
-              child: DropdownButton<int>(
-                value: _year,
-                isExpanded: true,
-                style: AppTypography.body.copyWith(color: AppColors.ink),
-                items: [
-                  for (var y = _thisYear - 2; y >= 2000; y--)
-                    DropdownMenuItem(value: y, child: Text('$y')),
-                ],
-                onChanged: (y) => setState(() => _year = y ?? _year),
-              ),
-            ),
-          ),
-          const SizedBox(height: AppSpacing.xl),
-          Text('Kim?', style: AppTypography.caption.copyWith(fontSize: 14)),
+          Text('Farzand turini tanlang'.tr, style: label()),
           const SizedBox(height: AppSpacing.sm),
           Row(
             children: [
-              for (final (i, (value, label, tone)) in [
-                ('boy_1', 'O‘g‘il', BadgeTone.blue),
-                ('girl_1', 'Qiz', BadgeTone.violet),
-              ].indexed) ...[
-                if (i > 0) const SizedBox(width: AppSpacing.md),
-                Expanded(
-                  child: Pressable(
-                    onTap: () => setState(() => _avatar = value),
-                    selected: _avatar == value,
-                    child: AnimatedContainer(
-                      duration: const Duration(milliseconds: 200),
-                      padding: const EdgeInsets.all(AppSpacing.lg),
-                      decoration: BoxDecoration(
-                        color: AppColors.white,
-                        borderRadius: BorderRadius.circular(22),
-                        border: Border.all(
-                          color: _avatar == value
-                              ? AppColors.brandBlue
-                              : AppColors.hairline,
-                          width: 2,
-                        ),
-                      ),
-                      child: Column(
-                        children: [
-                          PersonAvatar(
-                            name: _name.text.isEmpty ? label : _name.text,
-                            tone: tone,
-                          ),
-                          const SizedBox(height: AppSpacing.sm),
-                          Text(label, style: AppTypography.bodySmall),
-                        ],
-                      ),
-                    ),
-                  ),
+              Expanded(
+                child: _KindOption(
+                  icon: Icons.male_rounded,
+                  label: 'O‘g‘il'.tr,
+                  color: AppColors.brandBlue,
+                  selected: !_girl,
+                  onTap: () => _setGirl(false),
                 ),
-              ],
+              ),
+              const SizedBox(width: AppSpacing.md),
+              Expanded(
+                child: _KindOption(
+                  icon: Icons.female_rounded,
+                  label: 'Qiz'.tr,
+                  color: const Color(0xFFE8457E),
+                  selected: _girl,
+                  onTap: () => _setGirl(true),
+                ),
+              ),
             ],
+          ),
+          const SizedBox(height: AppSpacing.xl),
+          Text('Avatar tanlang'.tr, style: label()),
+          const SizedBox(height: AppSpacing.md),
+          SizedBox(
+            height: 84,
+            child: ListView.separated(
+              scrollDirection: Axis.horizontal,
+              clipBehavior: Clip.none,
+              itemCount: avatars.length,
+              separatorBuilder: (_, _) => const SizedBox(width: AppSpacing.md),
+              itemBuilder: (context, i) => _AvatarChoice(
+                avatar: avatars[i],
+                selected: avatars[i] == _avatar,
+                onTap: () => setState(() => _avatar = avatars[i]),
+              ),
+            ),
           ),
           if (_error != null) ...[
             const SizedBox(height: AppSpacing.lg),
@@ -271,9 +310,9 @@ class _AddChildPageState extends State<_AddChildPage> {
               style: AppTypography.bodySmall.copyWith(color: AppColors.crimson),
             ),
           ],
-          const SizedBox(height: AppSpacing.xxl),
+          const SizedBox(height: AppSpacing.xl),
           HButton(
-            label: 'Ulash',
+            label: 'Ulash'.tr,
             icon: CupertinoIcons.link,
             loading: _busy,
             onPressed: _busy ? null : _submit,
@@ -284,44 +323,340 @@ class _AddChildPageState extends State<_AddChildPage> {
   }
 }
 
-class _CodeField extends StatelessWidget {
+/// Tug'ilgan yil: bosilganda g'ildirakli tanlagich ochiladi.
+class _YearField extends StatelessWidget {
+  const _YearField({
+    required this.year,
+    required this.age,
+    required this.onTap,
+  });
+
+  final int year;
+  final int age;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return BentoCard(
+      onTap: onTap,
+      padding: const EdgeInsets.symmetric(
+        horizontal: AppSpacing.lg,
+        vertical: AppSpacing.md + 2,
+      ),
+      child: Row(
+        children: [
+          Icon(CupertinoIcons.calendar, color: AppColors.slate),
+          const SizedBox(width: AppSpacing.md),
+          Text(
+            '$year',
+            style: AppTypography.h3.copyWith(fontWeight: FontWeight.w700),
+          ),
+          const SizedBox(width: AppSpacing.sm),
+          Text(
+            trf('· {0} yosh', [age]),
+            style: AppTypography.bodySmall.copyWith(color: AppColors.slate),
+          ),
+          const Spacer(),
+          Icon(CupertinoIcons.chevron_down, size: 18, color: AppColors.slate),
+        ],
+      ),
+    );
+  }
+}
+
+class _KindOption extends StatelessWidget {
+  const _KindOption({
+    required this.icon,
+    required this.label,
+    required this.color,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final IconData icon;
+  final String label;
+  final Color color;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Pressable(
+      onTap: onTap,
+      selected: selected,
+      semanticLabel: label,
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 200),
+        padding: const EdgeInsets.symmetric(
+          horizontal: AppSpacing.md,
+          vertical: AppSpacing.md,
+        ),
+        decoration: BoxDecoration(
+          color: AppColors.white,
+          borderRadius: BorderRadius.circular(18),
+          border: Border.all(
+            color: selected ? AppColors.brandBlue : AppColors.hairline,
+            width: selected ? 2 : 1.2,
+          ),
+        ),
+        child: Row(
+          children: [
+            Container(
+              width: 36,
+              height: 36,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: color.withValues(alpha: 0.1),
+              ),
+              child: Icon(icon, color: color, size: 24),
+            ),
+            const SizedBox(width: AppSpacing.md),
+            Expanded(
+              child: Text(
+                label,
+                style: AppTypography.body.copyWith(fontWeight: FontWeight.w700),
+              ),
+            ),
+            AnimatedOpacity(
+              opacity: selected ? 1 : 0,
+              duration: const Duration(milliseconds: 150),
+              child: Icon(
+                CupertinoIcons.checkmark_alt_circle_fill,
+                color: AppColors.brandBlue,
+                size: 24,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _AvatarChoice extends StatelessWidget {
+  const _AvatarChoice({
+    required this.avatar,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final String avatar;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Pressable(
+      onTap: onTap,
+      selected: selected,
+      semanticLabel: 'Avatar'.tr,
+      child: Stack(
+        clipBehavior: Clip.none,
+        children: [
+          AnimatedContainer(
+            duration: const Duration(milliseconds: 200),
+            padding: const EdgeInsets.all(3),
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              border: Border.all(
+                color: selected ? AppColors.brandBlue : Colors.transparent,
+                width: 2.5,
+              ),
+            ),
+            child: ChildAvatar(avatar: avatar, name: '', size: 72),
+          ),
+          if (selected)
+            Positioned(
+              right: 0,
+              bottom: 2,
+              child: Container(
+                decoration: BoxDecoration(
+                  color: AppColors.white,
+                  shape: BoxShape.circle,
+                ),
+                padding: const EdgeInsets.all(1.5),
+                child: Icon(
+                  CupertinoIcons.checkmark_alt_circle_fill,
+                  color: AppColors.brandBlue,
+                  size: 24,
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Ulanish kodi: 6 ta katak. Ostida yashirin maydon klaviaturadan oladi;
+/// yonidagi tugma nusxalangan kodni qo'yadi.
+class _CodeField extends StatefulWidget {
   const _CodeField({required this.controller, this.onSubmitted});
 
   final TextEditingController controller;
   final ValueChanged<String>? onSubmitted;
 
   @override
+  State<_CodeField> createState() => _CodeFieldState();
+}
+
+class _CodeFieldState extends State<_CodeField> {
+  final _focus = FocusNode();
+
+  @override
+  void initState() {
+    super.initState();
+    widget.controller.addListener(_changed);
+    _focus.addListener(_changed);
+  }
+
+  @override
+  void dispose() {
+    widget.controller.removeListener(_changed);
+    _focus.dispose();
+    super.dispose();
+  }
+
+  void _changed() => setState(() {});
+
+  Future<void> _paste() async {
+    final data = await Clipboard.getData(Clipboard.kTextPlain);
+    final text = data?.text ?? '';
+    final value = LinkCodeFormatter().formatEditUpdate(
+      TextEditingValue.empty,
+      TextEditingValue(text: text),
+    );
+    widget.controller.value = value.copyWith(
+      selection: TextSelection.collapsed(offset: value.text.length),
+    );
+    if (value.text.isEmpty && mounted) {
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text('Nusxalangan kod topilmadi'.tr)));
+    }
+  }
+
+  @override
   Widget build(BuildContext context) {
-    return TextField(
-      controller: controller,
-      autofocus: true,
-      textAlign: TextAlign.center,
-      textCapitalization: TextCapitalization.characters,
-      keyboardType: TextInputType.visiblePassword,
-      autocorrect: false,
-      enableSuggestions: false,
-      inputFormatters: [LinkCodeFormatter()],
-      onSubmitted: onSubmitted,
-      style: AppTypography.h1.copyWith(
-        letterSpacing: 10,
-        fontFeatures: const [FontFeature.tabularFigures()],
-      ),
-      decoration: InputDecoration(
-        hintText: 'AB3K7P',
-        hintStyle: AppTypography.h1.copyWith(
-          letterSpacing: 10,
-          color: AppColors.hairline,
+    final code = widget.controller.text;
+    final focused = _focus.hasFocus;
+    return Row(
+      children: [
+        Expanded(
+          child: GestureDetector(
+            onTap: _focus.requestFocus,
+            child: Stack(
+              children: [
+                AnimatedContainer(
+                  duration: const Duration(milliseconds: 200),
+                  padding: const EdgeInsets.all(8),
+                  decoration: BoxDecoration(
+                    color: AppColors.white.withValues(alpha: 0.6),
+                    borderRadius: BorderRadius.circular(20),
+                    border: Border.all(
+                      color: focused ? AppColors.brandBlue : AppColors.hairline,
+                      width: focused ? 2 : 1.2,
+                    ),
+                  ),
+                  child: Row(
+                    children: [
+                      for (var i = 0; i < linkCodeLength; i++) ...[
+                        if (i > 0) const SizedBox(width: 6),
+                        Expanded(
+                          child: _CodeBox(
+                            char: i < code.length ? code[i] : null,
+                            active:
+                                focused &&
+                                (i == code.length ||
+                                    (code.length == linkCodeLength &&
+                                        i == linkCodeLength - 1)),
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+                // Ko'rinmas maydon: klaviatura va kiritish shu orqali.
+                Positioned.fill(
+                  child: Opacity(
+                    opacity: 0,
+                    child: TextField(
+                      controller: widget.controller,
+                      focusNode: _focus,
+                      autofocus: true,
+                      showCursor: false,
+                      enableInteractiveSelection: false,
+                      textCapitalization: TextCapitalization.characters,
+                      keyboardType: TextInputType.visiblePassword,
+                      autocorrect: false,
+                      enableSuggestions: false,
+                      inputFormatters: [LinkCodeFormatter()],
+                      onSubmitted: widget.onSubmitted,
+                      decoration: const InputDecoration(
+                        border: InputBorder.none,
+                        counterText: '',
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
         ),
-        filled: true,
-        fillColor: AppColors.white,
-        contentPadding: const EdgeInsets.symmetric(vertical: 18),
-        border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(18),
-          borderSide: const BorderSide(color: AppColors.hairline),
+        const SizedBox(width: AppSpacing.sm),
+        Pressable(
+          onTap: _paste,
+          semanticLabel: 'Nusxalangan kodni qo‘yish'.tr,
+          child: Container(
+            width: 56,
+            height: 64,
+            decoration: BoxDecoration(
+              color: AppColors.periwinkle,
+              borderRadius: BorderRadius.circular(18),
+            ),
+            child: Icon(
+              CupertinoIcons.doc_on_clipboard,
+              color: AppColors.brandBlue,
+              size: 26,
+            ),
+          ),
         ),
-        enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(18),
-          borderSide: const BorderSide(color: AppColors.hairline),
+      ],
+    );
+  }
+}
+
+class _CodeBox extends StatelessWidget {
+  const _CodeBox({required this.char, required this.active});
+
+  final String? char;
+  final bool active;
+
+  @override
+  Widget build(BuildContext context) {
+    return AspectRatio(
+      aspectRatio: 0.86,
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 150),
+        alignment: Alignment.center,
+        decoration: BoxDecoration(
+          color: AppColors.white,
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(
+            color: active ? AppColors.brandBlue : AppColors.hairline,
+            width: active ? 1.8 : 1,
+          ),
+          boxShadow: const [
+            BoxShadow(
+              color: Color(0x0F1E3A8A),
+              blurRadius: 8,
+              offset: Offset(0, 3),
+            ),
+          ],
+        ),
+        child: Text(
+          char ?? '',
+          style: AppTypography.h2.copyWith(fontWeight: FontWeight.w800),
         ),
       ),
     );
@@ -333,10 +668,31 @@ class _WhereIsCode extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Text(
-      'Farzandingiz telefonida Hushyor ilovasini oching: Sozlamalar → '
-      '“Ulanish kodingiz”. Kod har soatda yangilanadi.',
-      style: AppTypography.caption.copyWith(color: AppColors.slate),
+    return Container(
+      padding: const EdgeInsets.all(AppSpacing.md),
+      decoration: BoxDecoration(
+        color: AppColors.periwinkle.withValues(alpha: 0.6),
+        borderRadius: BorderRadius.circular(16),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(
+            CupertinoIcons.info_circle,
+            color: AppColors.brandBlue,
+            size: 22,
+          ),
+          const SizedBox(width: AppSpacing.sm + 2),
+          Expanded(
+            child: Text(
+              'Kod Hushyor ilovasida: Sozlamalar → “Bu telefon” bo‘limida '
+                      'ko‘rsatiladi. Kod har soatda yangilanadi.'
+                  .tr,
+              style: AppTypography.bodySmall.copyWith(color: AppColors.ink),
+            ),
+          ),
+        ],
+      ),
     );
   }
 }
@@ -370,7 +726,7 @@ class _EnterCodePageState extends State<_EnterCodePage> {
 
   Future<void> _submit() async {
     if (_code.text.length != linkCodeLength) {
-      setState(() => _error = '6 belgili kodni kiriting');
+      setState(() => _error = '6 belgili kodni kiriting'.tr);
       return;
     }
     setState(() {
@@ -396,12 +752,12 @@ class _EnterCodePageState extends State<_EnterCodePage> {
   @override
   Widget build(BuildContext context) {
     return _Scaffold(
-      title: '${widget.childName} telefonini ulash',
+      title: trf('{0} telefonini ulash', [widget.childName]),
       child: ListView(
         padding: const EdgeInsets.all(AppSpacing.xl),
         children: [
           Text(
-            '${widget.childName} telefonidagi kod',
+            trf('{0} telefonidagi kod', [widget.childName]),
             style: AppTypography.caption.copyWith(fontSize: 14),
           ),
           const SizedBox(height: AppSpacing.sm),
@@ -418,7 +774,7 @@ class _EnterCodePageState extends State<_EnterCodePage> {
           ],
           const SizedBox(height: AppSpacing.xxl),
           HButton(
-            label: 'Ulash',
+            label: 'Ulash'.tr,
             icon: CupertinoIcons.link,
             loading: _busy,
             onPressed: _busy ? null : _submit,
@@ -450,22 +806,25 @@ class _LinkedPage extends StatelessWidget {
             ),
           ),
           const SizedBox(height: AppSpacing.xl),
-          const Text(
-            'Telefon ulandi!',
+          Text(
+            'Telefon ulandi!'.tr,
             textAlign: TextAlign.center,
             style: AppTypography.h2,
           ),
           const SizedBox(height: AppSpacing.sm),
           Text(
-            '$childName telefonida “Foydalanish ma’lumotlari”ga ruxsat '
-            'berilgach, ilovalar va ekran vaqti bir necha daqiqada shu '
-            'yerda ko‘rinadi.',
+            trf(
+              '{0} telefonida “Foydalanish ma’lumotlari”ga ruxsat '
+              'berilgach, ilovalar va ekran vaqti bir necha daqiqada shu '
+              'yerda ko‘rinadi.',
+              [childName],
+            ),
             textAlign: TextAlign.center,
             style: AppTypography.body.copyWith(color: AppColors.slate),
           ),
           const SizedBox(height: AppSpacing.xxl),
           HButton(
-            label: 'Tayyor',
+            label: 'Tayyor'.tr,
             onPressed: () => Navigator.of(context).pop(),
           ),
         ],
@@ -478,13 +837,14 @@ class _LinkedPage extends StatelessWidget {
 Future<void> showKidsAppHelp(BuildContext context) => showHSheet(
   context,
   icon: CupertinoIcons.device_phone_portrait,
-  title: 'Farzand telefonini qanday ulash?',
+  title: 'Farzand telefonini qanday ulash?'.tr,
   text:
       'Farzandingiz telefoniga ham shu Hushyor ilovasini o‘rnating va '
-      'Telegram orqali kiring. Uning Sozlamalarida “Ulanish kodingiz” '
-      'turadi: 6 belgi, har soatda yangilanadi. Shu kodni bu yerda, '
-      '“Farzand qo‘shish”da kiritsangiz, telefon ulanadi.',
-  actionLabel: 'Tushunarli',
+              'Telegram orqali kiring. Uning Sozlamalarida “Ulanish kodingiz” '
+              'turadi: 6 belgi, har soatda yangilanadi. Shu kodni bu yerda, '
+              '“Farzand qo‘shish”da kiritsangiz, telefon ulanadi.'
+          .tr,
+  actionLabel: 'Tushunarli'.tr,
   actionVariant: HButtonVariant.secondary,
 );
 
@@ -563,21 +923,33 @@ class _ChildDevicesPageState extends State<_ChildDevicesPage> {
       context,
       icon: CupertinoIcons.link,
       tone: BadgeTone.crimson,
-      title: '${d.title} uzilsinmi?',
+      title: trf('{0} uzilsinmi?', [d.title]),
       text:
           'Bu telefondan ma’lumot kelishi to‘xtaydi. Qayta ulash uchun '
-          'telefondagi yangi kod kerak bo‘ladi.',
-      actionLabel: 'Uzish',
+                  'telefondagi yangi kod kerak bo‘ladi.'
+              .tr,
+      actionLabel: 'Uzish'.tr,
       actionVariant: HButtonVariant.danger,
-      cancelLabel: 'Bekor qilish',
+      cancelLabel: 'Bekor qilish'.tr,
     );
     if (!ok) return;
+    final last = (_devices ?? const []).length <= 1;
     try {
       await widget.api.unlink(widget.childId, d.id);
+      // Oxirgi telefon uzilsa, farzand ham ro'yxatdan olib tashlanadi.
+      if (last) {
+        if (mounted) Navigator.of(context).pop();
+        messenger.showSnackBar(
+          SnackBar(
+            content: Text(trf('{0} ro‘yxatdan olindi', [widget.childName])),
+          ),
+        );
+        return;
+      }
       await _load();
     } on ApiError {
       messenger.showSnackBar(
-        const SnackBar(content: Text('Uzib bo‘lmadi. Internetni tekshiring.')),
+        SnackBar(content: Text('Uzib bo‘lmadi. Internetni tekshiring.'.tr)),
       );
     }
   }
@@ -596,7 +968,7 @@ class _ChildDevicesPageState extends State<_ChildDevicesPage> {
           padding: const EdgeInsets.all(AppSpacing.xl),
           children: [
             Text(
-              'Ulangan qurilmalar',
+              'Ulangan qurilmalar'.tr,
               style: AppTypography.caption.copyWith(fontSize: 14),
             ),
             const SizedBox(height: AppSpacing.sm),
@@ -609,7 +981,7 @@ class _ChildDevicesPageState extends State<_ChildDevicesPage> {
               BentoCard(
                 onTap: _load,
                 child: Text(
-                  'Yuklab bo‘lmadi. Qayta urinish uchun bosing.',
+                  'Yuklab bo‘lmadi. Qayta urinish uchun bosing.'.tr,
                   textAlign: TextAlign.center,
                   style: AppTypography.bodySmall.copyWith(
                     color: AppColors.slate,
@@ -628,7 +1000,8 @@ class _ChildDevicesPageState extends State<_ChildDevicesPage> {
                     Expanded(
                       child: Text(
                         'Hali telefon ulanmagan. Farzand telefonidagi '
-                        'kodni kiritib ulang.',
+                                'kodni kiritib ulang.'
+                            .tr,
                         style: AppTypography.bodySmall.copyWith(
                           color: AppColors.slate,
                         ),
@@ -646,14 +1019,14 @@ class _ChildDevicesPageState extends State<_ChildDevicesPage> {
             const SizedBox(height: AppSpacing.xl),
             HButton(
               label: devices?.isEmpty ?? true
-                  ? 'Telefonni ulash'
-                  : 'Yana telefon ulash',
+                  ? 'Telefonni ulash'.tr
+                  : 'Yana telefon ulash'.tr,
               icon: CupertinoIcons.link,
               onPressed: _pair,
             ),
             const SizedBox(height: AppSpacing.md),
             HButton(
-              label: 'Kod qayerda?',
+              label: 'Kod qayerda?'.tr,
               variant: HButtonVariant.text,
               onPressed: () => showKidsAppHelp(context),
             ),
@@ -671,12 +1044,12 @@ class _DeviceCard extends StatelessWidget {
   final VoidCallback onUnlink;
 
   static String _ago(DateTime? t) {
-    if (t == null) return 'Hali aloqa bo‘lmagan';
+    if (t == null) return 'Hali aloqa bo‘lmagan'.tr;
     final m = DateTime.now().difference(t).inMinutes;
-    if (m <= 1) return 'Onlayn';
-    if (m < 60) return '$m daq oldin';
-    if (m < 1440) return '${m ~/ 60} soat oldin';
-    return '${m ~/ 1440} kun oldin';
+    if (m <= 1) return 'Onlayn'.tr;
+    if (m < 60) return trf('{0} daq oldin', [m]);
+    if (m < 1440) return trf('{0} soat oldin', [m ~/ 60]);
+    return trf('{0} kun oldin', [m ~/ 1440]);
   }
 
   static String _date(DateTime t) =>
@@ -684,18 +1057,6 @@ class _DeviceCard extends StatelessWidget {
       '${t.month.toString().padLeft(2, '0')}.${t.year}';
 
   /// Android SDK → versiya (taxminiy, ko'rsatish uchun).
-  static String? _android(int? sdk) => switch (sdk) {
-    null => null,
-    >= 36 => 'Android 16',
-    35 => 'Android 15',
-    34 => 'Android 14',
-    33 => 'Android 13',
-    32 || 31 => 'Android 12',
-    30 => 'Android 11',
-    29 => 'Android 10',
-    _ => 'Android (SDK $sdk)',
-  };
-
   @override
   Widget build(BuildContext context) {
     final d = device;
@@ -711,8 +1072,9 @@ class _DeviceCard extends StatelessWidget {
               : CupertinoIcons.battery_full,
           '${d.batteryLevel}%',
         ),
-      if (_android(d.osVersion) case final v?) (CupertinoIcons.info, v),
-      (CupertinoIcons.link, 'Ulangan: ${_date(d.pairedAt)}'),
+      if (androidVersionName(d.osVersion) case final v?)
+        (CupertinoIcons.info, v),
+      (CupertinoIcons.link, trf('Ulangan: {0}', [_date(d.pairedAt)])),
     ];
     return BentoCard(
       child: Column(
@@ -745,7 +1107,7 @@ class _DeviceCard extends StatelessWidget {
                         ),
                         const SizedBox(width: 6),
                         Text(
-                          online ? 'Onlayn' : 'Oflayn',
+                          online ? 'Onlayn'.tr : 'Oflayn'.tr,
                           style: AppTypography.caption.copyWith(
                             color: online ? AppColors.green : AppColors.slate,
                           ),
@@ -756,9 +1118,9 @@ class _DeviceCard extends StatelessWidget {
                 ),
               ),
               IconButton(
-                tooltip: 'Uzish',
+                tooltip: 'Uzish'.tr,
                 onPressed: onUnlink,
-                icon: const Icon(
+                icon: Icon(
                   CupertinoIcons.xmark_circle,
                   color: AppColors.crimson,
                 ),
@@ -796,7 +1158,8 @@ class _DeviceCard extends StatelessWidget {
               ),
               child: Text(
                 'Telefonda “Foydalanish ma’lumotlari” ruxsati o‘chiq — '
-                'ekran vaqti kelmayapti.',
+                        'ekran vaqti kelmayapti.'
+                    .tr,
                 style: AppTypography.caption.copyWith(color: AppColors.crimson),
               ),
             ),
@@ -811,8 +1174,9 @@ class _DeviceCard extends StatelessWidget {
               ),
               child: Text(
                 'Telefonda “Hushyor himoyasi” o‘chiq — bloklash va limitlar '
-                'ishlamaydi. Farzand telefonida Hushyor bosh sahifasidagi '
-                '“Yoqish” tugmasini bosing.',
+                        'ishlamaydi. Farzand telefonida Hushyor bosh '
+                        'sahifasidagi “Yoqish” tugmasini bosing.'
+                    .tr,
                 style: AppTypography.caption.copyWith(color: AppColors.crimson),
               ),
             ),

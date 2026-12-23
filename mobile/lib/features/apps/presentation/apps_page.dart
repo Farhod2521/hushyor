@@ -7,6 +7,7 @@ import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
+import 'package:hushyor/core/l10n/l10n.dart';
 import 'package:hushyor/core/theme/colors.dart';
 import 'package:hushyor/core/theme/spacing.dart';
 import 'package:hushyor/core/theme/typography.dart';
@@ -101,17 +102,17 @@ class _AppsViewState extends State<_AppsView> {
         DashboardError() => EmptyState(
           icon: CupertinoIcons.wifi_slash,
           tone: BadgeTone.orange,
-          title: 'Ma’lumot yuklanmadi',
-          text: 'Internet aloqasini tekshirib, qayta urinib ko‘ring.',
-          actionLabel: 'Qayta urinish',
+          title: 'Ma’lumot yuklanmadi'.tr,
+          text: 'Internet aloqasini tekshirib, qayta urinib ko‘ring.'.tr,
+          actionLabel: 'Qayta urinish'.tr,
           onAction: context.read<DashboardCubit>().load,
         ),
         DashboardEmpty() => EmptyState(
           icon: CupertinoIcons.person_2_fill,
-          title: 'Farzandingizni qo‘shing',
-          text:
-              'Telefonini ulaganingizdan keyin ilovalari shu yerda ko‘rinadi.',
-          actionLabel: 'Farzand qo‘shish',
+          title: 'Farzandingizni qo‘shing'.tr,
+          text: 'Telefonini ulaganingizdan keyin ilovalari shu yerda ko‘rinadi.'
+              .tr,
+          actionLabel: 'Farzand qo‘shish'.tr,
           onAction: () => addChildSoon(context),
         ),
         DashboardLoaded() => _loaded(context, d),
@@ -149,10 +150,11 @@ class _AppsViewState extends State<_AppsView> {
               context,
               icon: CupertinoIcons.bell_fill,
               tone: BadgeTone.orange,
-              title: 'Signallar',
+              title: 'Signallar'.tr,
               text:
                   'Xavfli sayt, yangi ilova yoki vaqt so‘rovi bo‘lsa, '
-                  'darhol bilib olasiz.',
+                          'darhol bilib olasiz.'
+                      .tr,
             ),
             onAvatar: widget.onOpenSettings,
           ),
@@ -164,7 +166,7 @@ class _AppsViewState extends State<_AppsView> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      'Ilovalar',
+                      'Ilovalar'.tr,
                       style: AppTypography.h1.copyWith(
                         fontSize: 30,
                         fontWeight: FontWeight.w800,
@@ -173,8 +175,10 @@ class _AppsViewState extends State<_AppsView> {
                     const SizedBox(height: 2),
                     Text(
                       _tab == 0
-                          ? '${child.name} qurilmasidagi ilovalar va cheklovlar'
-                          : 'Farzandlaringiz va bugungi faoliyati',
+                          ? trf('{0} qurilmasidagi ilovalar va cheklovlar', [
+                              child.name,
+                            ])
+                          : 'Farzandlaringiz va bugungi faoliyati'.tr,
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
                       style: AppTypography.caption.copyWith(
@@ -192,7 +196,7 @@ class _AppsViewState extends State<_AppsView> {
           ),
           const SizedBox(height: AppSpacing.lg),
           _TabSwitch(
-            labels: const ['Ilovalar', 'Farzandlar'],
+            labels: ['Ilovalar'.tr, 'Farzandlar'.tr],
             icons: const [
               CupertinoIcons.square_grid_2x2_fill,
               CupertinoIcons.person_2_fill,
@@ -324,7 +328,7 @@ class _ChildPicker extends StatelessWidget {
   Widget build(BuildContext context) {
     return Pressable(
       onTap: () => _pick(context),
-      semanticLabel: 'Farzandni tanlash: ${state.selected.name}',
+      semanticLabel: trf('Farzandni tanlash: {0}', [state.selected.name]),
       child: Container(
         padding: const EdgeInsets.fromLTRB(12, 9, 10, 9),
         decoration: BoxDecoration(
@@ -360,7 +364,7 @@ class _ChildPicker extends StatelessWidget {
     final cubit = context.read<DashboardCubit>();
     final id = await showOptionsSheet<String>(
       context,
-      title: 'Farzandni tanlang',
+      title: 'Farzandni tanlang'.tr,
       options: [
         for (final (i, c) in state.children.indexed)
           SheetOption(
@@ -384,14 +388,14 @@ class SheetOption<T> {
     required this.value,
     required this.label,
     this.leading,
-    this.color = AppColors.ink,
+    this.color,
     this.selected = false,
   });
 
   final T value;
   final String label;
   final Widget? leading;
-  final Color color;
+  final Color? color;
   final bool selected;
 }
 
@@ -458,13 +462,13 @@ Future<T?> showOptionsSheet<T>(
                       child: Text(
                         o.label,
                         style: AppTypography.body.copyWith(
-                          color: o.color,
+                          color: o.color ?? AppColors.ink,
                           fontWeight: FontWeight.w500,
                         ),
                       ),
                     ),
                     if (o.selected)
-                      const Icon(
+                      Icon(
                         CupertinoIcons.checkmark_alt,
                         color: AppColors.brandBlue,
                         size: 22,
@@ -482,9 +486,9 @@ Future<T?> showOptionsSheet<T>(
 /// Farzand holati: "Onlayn", "5 daq oldin", "1 soat oldin".
 String presenceLabel(ChildProfile c) {
   final m = c.lastSeenMinutes;
-  if (m == null) return 'Ulanmagan';
-  if (c.isOnline) return 'Onlayn';
-  if (m < 60) return '$m daq oldin';
-  if (m < 1440) return '${m ~/ 60} soat oldin';
-  return '${m ~/ 1440} kun oldin';
+  if (m == null) return 'Ulanmagan'.tr;
+  if (c.isOnline) return 'Onlayn'.tr;
+  if (m < 60) return trf('{0} daq oldin', [m]);
+  if (m < 1440) return trf('{0} soat oldin', [m ~/ 60]);
+  return trf('{0} kun oldin', [m ~/ 1440]);
 }

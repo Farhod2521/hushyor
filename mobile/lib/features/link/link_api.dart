@@ -3,6 +3,7 @@
 import 'package:dio/dio.dart';
 import 'package:flutter/services.dart';
 
+import 'package:hushyor/core/l10n/l10n.dart';
 import 'package:hushyor/core/network/api_client.dart';
 
 /// Kodda faqat shu belgilar bo'ladi (O/0 va I/1 chalkashmasin).
@@ -72,9 +73,10 @@ class LinkApi {
     await _api.dio.post<void>('/me/link-status/ack');
   });
 
-  /// POST /children/link — ota-ona kodni kiritadi. Farzand id'si qaytadi.
+  /// POST /children/link — ota-ona kodni kiritadi. Farzand id'si va ismi
+  /// qaytadi (ism berilmasa, telefon egasining ismi olinadi).
   /// [childId] berilsa, telefon mavjud farzandga ulanadi.
-  Future<String> link({
+  Future<({String id, String name})> link({
     required String code,
     String? childId,
     String? name,
@@ -91,7 +93,10 @@ class LinkApi {
         'avatar': ?avatar,
       },
     );
-    return resp.data!['id'] as String;
+    return (
+      id: resp.data!['id'] as String,
+      name: resp.data!['name'] as String? ?? '',
+    );
   });
 
   Future<T> _call<T>(Future<T> Function() f) async {
@@ -125,9 +130,10 @@ class LinkCodeFormatter extends TextInputFormatter {
 
 /// Server xatosini ota-onaga tushunarli matnga aylantiradi.
 String linkErrorText(ApiError e) => switch (e.code) {
-  'CODE_INVALID' => 'Kod noto‘g‘ri yoki muddati o‘tgan',
-  'OWN_CODE' => 'Bu sizning kodingiz. Farzand telefonidagi kodni kiriting',
-  'RATE_LIMITED' => 'Ko‘p urinish. 10 daqiqadan keyin qayta urining',
-  'CHILDREN_LIMIT_REACHED' => e.message ?? 'Farzandlar soni chegarasiga yetdi',
-  _ => 'Ulab bo‘lmadi. Internetni tekshiring.',
+  'CODE_INVALID' => 'Kod noto‘g‘ri yoki muddati o‘tgan'.tr,
+  'OWN_CODE' => 'Bu sizning kodingiz. Farzand telefonidagi kodni kiriting'.tr,
+  'RATE_LIMITED' => 'Ko‘p urinish. 10 daqiqadan keyin qayta urining'.tr,
+  'CHILDREN_LIMIT_REACHED' =>
+    e.message ?? 'Farzandlar soni chegarasiga yetdi'.tr,
+  _ => 'Ulab bo‘lmadi. Internetni tekshiring.'.tr,
 };

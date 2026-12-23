@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.os.BatteryManager
+import android.os.PowerManager
 import androidx.work.Constraints
 import androidx.work.CoroutineWorker
 import androidx.work.ExistingPeriodicWorkPolicy
@@ -14,8 +15,6 @@ import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
@@ -31,27 +30,51 @@ import java.util.concurrent.TimeUnit
 class SyncWorker(context: Context, params: WorkerParameters) :
     CoroutineWorker(context, params) {
 
-    override suspend fun doWork(): Result = lock.withLock { withContext(Dispatchers.IO) {
-        val creds = Credentials(applicationContext)
-        val base = creds.apiBaseUrl
-        val token = creds.deviceToken
-        if (base == null || token == null || creds.unlinked) return@withContext Result.success()
-        try {
-            sync(applicationContext, creds, DeviceApi(base, token))
-            creds.lastSyncAt = System.currentTimeMillis()
-            creds.lastError = null
-            Result.success()
-        } catch (e: DeviceApi.Unauthorized) {
-            creds.unlinked = true
-            creds.lastError = "unlinked"
-            Result.success()
-        } catch (e: IOException) {
-            creds.lastError = e.message ?: "network"
-            Result.retry()
+    override suspend fun doWork(): Result = withContext(Dispatchers.IO) {
+        when (runSync(applicationContext, full = true)) {
+            Outcome.RETRY -> Result.retry()
+            else -> Result.success()
         }
-    } }
+    }
 
-    private fun sync(context: Context, creds: Credentials, api: DeviceApi) {
+    enum class Outcome { OK, SKIPPED, UNLINKED, RETRY }
+
+    companion object {
+        /** Davriy, "hozir" va doimiy xizmat sinxronlashlari bir vaqtda ketmasin. */
+        private val lock = Any()
+        private const val PERIODIC = "hushyor-sync"
+        private const val NOW = "hushyor-sync-now"
+        private const val APPS_EVERY_MS = 15 * 60_000L
+
+        @Volatile private var lastAppsAt = 0L
+
+        /**
+         * Bitta sinxronlash (fon oqimida chaqiriladi). [full] bo'lmasa:
+         * heartbeat, qoidalar va bugungi foydalanish; ilovalar ro'yxati
+         * 15 daqiqada bir marta.
+         */
+        fun runSync(context: Context, full: Boolean): Outcome = synchronized(lock) {
+            val creds = Credentials(context)
+            val base = creds.apiBaseUrl
+            val token = creds.deviceToken
+            if (base == null || token == null || creds.unlinked) return Outcome.SKIPPED
+            try {
+                sync(context, creds, DeviceApi(base, token), full)
+                creds.lastSyncAt = System.currentTimeMillis()
+                creds.lastError = null
+                Outcome.OK
+            } catch (e: DeviceApi.Unauthorized) {
+                creds.unlinked = true
+                creds.lastError = "unlinked"
+                GuardSyncService.stop(context)
+                Outcome.UNLINKED
+            } catch (e: IOException) {
+                creds.lastError = e.message ?: "network"
+                Outcome.RETRY
+            }
+        }
+
+    private fun sync(context: Context, creds: Credentials, api: DeviceApi, full: Boolean) {
         val hasUsage = UsageCollector.hasPermission(context)
         val battery = context.registerReceiver(
             null, IntentFilter(Intent.ACTION_BATTERY_CHANGED),
@@ -76,7 +99,12 @@ class SyncWorker(context: Context, params: WorkerParameters) :
                     "protection",
                     JSONObject()
                         .put("usage", hasUsage)
-                        .put("accessibility", GuardAccessibilityService.isEnabled(context)),
+                        .put("accessibility", GuardAccessibilityService.isEnabled(context))
+                        .put(
+                            "battery_unrestricted",
+                            context.getSystemService(PowerManager::class.java)
+                                ?.isIgnoringBatteryOptimizations(context.packageName) == true,
+                        ),
                 )
                 if (versionName != null) put("app_version", versionName)
             },
@@ -88,9 +116,11 @@ class SyncWorker(context: Context, params: WorkerParameters) :
 
         // Ilovalar: ro'yxat o'zgargandagina ikonkalar bilan (trafik tejaladi).
         val apps = AppInventory.list(context)
+        val now = System.currentTimeMillis()
+        val sendApps = full || now - lastAppsAt > APPS_EVERY_MS
         val hash = sha1(apps.joinToString("\n") { "${it.packageName}|${it.label}" })
         val withIcons = hash != creds.appsHash
-        api.send(
+        if (sendApps || withIcons) api.send(
             "PUT", "/device/apps",
             JSONObject().put(
                 "apps",
@@ -111,12 +141,26 @@ class SyncWorker(context: Context, params: WorkerParameters) :
             ),
         )
         if (withIcons) creds.appsHash = hash
+        if (sendApps || withIcons) lastAppsAt = now
+
+        // Brauzerda ochilgan saytlar (faqat domenlar).
+        val siteDays = if (full) listOf(LocalDate.now().minusDays(1), LocalDate.now())
+        else listOf(LocalDate.now())
+        for (day in siteDays) {
+            val items = SiteTracker.snapshot(context, day)
+            if (items.isEmpty()) continue
+            api.send(
+                "POST", "/device/sites",
+                JSONObject().put("day", day.toString()).put("items", JSONArray(items)),
+            )
+        }
 
         if (!hasUsage) return
         val tracked = apps.map { it.packageName }.toSet()
         val ignored = AppInventory.launchers(context)
         val today = LocalDate.now()
-        for (day in listOf(today.minusDays(1), today)) {
+        val days = if (full) listOf(today.minusDays(1), today) else listOf(today)
+        for (day in days) {
             val usage = UsageCollector.collect(context, day, tracked, ignored)
             api.send("POST", "/device/usage", usageJson(usage))
         }
@@ -155,12 +199,6 @@ class SyncWorker(context: Context, params: WorkerParameters) :
     private fun sha1(text: String): String =
         MessageDigest.getInstance("SHA-1").digest(text.toByteArray())
             .joinToString("") { "%02x".format(it) }
-
-    companion object {
-        /** Davriy va "hozir" ishlari bir vaqtda yuborilmasin. */
-        private val lock = Mutex()
-        private const val PERIODIC = "hushyor-sync"
-        private const val NOW = "hushyor-sync-now"
 
         private val network = Constraints.Builder()
             .setRequiredNetworkType(NetworkType.CONNECTED)

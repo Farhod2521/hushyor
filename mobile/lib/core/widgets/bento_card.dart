@@ -12,7 +12,7 @@ import 'package:hushyor/core/widgets/pressable.dart';
 class BentoCard extends StatelessWidget {
   const BentoCard({
     required this.child,
-    this.color = AppColors.white,
+    this.color,
     this.gradient,
     this.border,
     this.onTap,
@@ -21,7 +21,7 @@ class BentoCard extends StatelessWidget {
   });
 
   final Widget child;
-  final Color color;
+  final Color? color;
   final Gradient? gradient;
   final Color? border;
   final VoidCallback? onTap;
@@ -34,10 +34,12 @@ class BentoCard extends StatelessWidget {
     final card = Container(
       padding: padding,
       decoration: BoxDecoration(
-        color: gradient == null ? color : null,
+        color: gradient == null ? (color ?? AppColors.white) : null,
         gradient: gradient,
         borderRadius: radius,
-        border: border == null ? null : Border.all(color: border!, width: 1.5),
+        border: border == null
+            ? Border.all(color: AppColors.cardBorder)
+            : Border.all(color: border!, width: 1.5),
         boxShadow: AppShadows.card,
       ),
       child: child,
@@ -106,8 +108,8 @@ class HGroup extends StatelessWidget {
         children: [
           for (final (i, r) in rows.indexed) ...[
             if (i > 0)
-              const Padding(
-                padding: EdgeInsets.only(left: 70),
+              Padding(
+                padding: const EdgeInsets.only(left: 70),
                 child: Divider(height: 1, color: AppColors.hairline),
               ),
             Pressable(
@@ -125,21 +127,23 @@ class HGroup extends StatelessWidget {
                     Expanded(
                       child: Text(
                         r.label,
-                        style: AppTypography.body
-                            .copyWith(fontWeight: FontWeight.w500),
+                        style: AppTypography.body.copyWith(
+                          fontWeight: FontWeight.w500,
+                        ),
                       ),
                     ),
                     if (r.value != null)
                       Text(
                         r.value!,
-                        style: AppTypography.bodySmall
-                            .copyWith(color: AppColors.muted),
+                        style: AppTypography.bodySmall.copyWith(
+                          color: AppColors.muted,
+                        ),
                       ),
                     const SizedBox(width: AppSpacing.sm),
-                    const Icon(
+                    Icon(
                       CupertinoIcons.chevron_right,
                       size: 16,
-                      color: Color(0xFFB4B8C8),
+                      color: AppColors.muted,
                     ),
                   ],
                 ),

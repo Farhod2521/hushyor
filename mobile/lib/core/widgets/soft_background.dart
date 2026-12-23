@@ -2,6 +2,7 @@
 import 'package:flutter/cupertino.dart';
 import 'package:go_router/go_router.dart';
 
+import 'package:hushyor/core/l10n/l10n.dart';
 import 'package:hushyor/core/theme/colors.dart';
 import 'package:hushyor/core/theme/shadows.dart';
 import 'package:hushyor/core/widgets/pressable.dart';
@@ -16,7 +17,9 @@ class SoftBackground extends StatelessWidget {
     return Stack(
       fit: StackFit.expand,
       children: [
-        const RepaintBoundary(child: CustomPaint(painter: _GlowPainter())),
+        RepaintBoundary(
+          child: CustomPaint(painter: _GlowPainter(dark: AppColors.isDark)),
+        ),
         child,
       ],
     );
@@ -24,16 +27,26 @@ class SoftBackground extends StatelessWidget {
 }
 
 class _GlowPainter extends CustomPainter {
-  const _GlowPainter();
+  const _GlowPainter({required this.dark});
+
+  final bool dark;
 
   @override
   void paint(Canvas canvas, Size size) {
     canvas.drawRect(Offset.zero & size, Paint()..color = AppColors.mist);
-    for (final (x, y, r, color) in [
-      (1.0, 0.02, 0.95, const Color(0x4D9DB8FF)),
-      (0.0, 0.38, 0.8, const Color(0x33C3B0FF)),
-      (1.0, 0.85, 0.8, const Color(0x2E8FD8FF)),
-    ]) {
+    // Qorong'i mavzuda nurlar xira ko'k va binafsha: fon chuqur ko'rinadi.
+    final glows = dark
+        ? const [
+            (1.0, 0.0, 0.95, Color(0x332F5BFF)),
+            (0.0, 0.4, 0.8, Color(0x226E52F2)),
+            (1.0, 0.9, 0.8, Color(0x1A0EA5E9)),
+          ]
+        : const [
+            (1.0, 0.02, 0.95, Color(0x4D9DB8FF)),
+            (0.0, 0.38, 0.8, Color(0x33C3B0FF)),
+            (1.0, 0.85, 0.8, Color(0x2E8FD8FF)),
+          ];
+    for (final (x, y, r, color) in glows) {
       final c = Offset(size.width * x, size.height * y);
       final radius = size.width * r;
       canvas.drawCircle(
@@ -48,7 +61,7 @@ class _GlowPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_GlowPainter old) => false;
+  bool shouldRepaint(_GlowPainter old) => old.dark != dark;
 }
 
 /// Ekran tepasidagi dumaloq "orqaga" tugmasi.
@@ -62,12 +75,12 @@ class RoundBackButton extends StatelessWidget {
   Widget build(BuildContext context) {
     return Pressable(
       scale: 0.9,
-      semanticLabel: 'Orqaga',
+      semanticLabel: 'Orqaga'.tr,
       onTap: () => context.canPop() ? context.pop() : context.go(fallback),
       child: Container(
         width: 48,
         height: 48,
-        decoration: const BoxDecoration(
+        decoration: BoxDecoration(
           color: AppColors.white,
           shape: BoxShape.circle,
           boxShadow: AppShadows.card,

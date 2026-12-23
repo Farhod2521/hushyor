@@ -184,3 +184,42 @@ async def test_policy_reaches_device(client: AsyncClient, auth: dict[str, str]) 
     assert r.json()["apps"] == [
         {"package": pkg, "mode": "blocked", "daily_limit_minutes": None, "days": 127}
     ]
+
+async def test_sites_reach_parent(client: AsyncClient, auth: dict[str, str]) -> None:
+    cid, dev = await _paired_device(client, auth)
+    day = today_local().isoformat()
+    payload = {
+        "day": day,
+        "items": [
+            {
+                "domain": "youtube.com",
+                "visits": 4,
+                "seconds": 900,
+                "browser": "com.android.chrome",
+                "last_at": f"{day}T10:15:00+05:00",
+            },
+            {
+                "domain": "wikipedia.org",
+                "visits": 1,
+                "seconds": 60,
+                "last_at": f"{day}T11:00:00+05:00",
+            },
+        ],
+    }
+    for _ in range(2):  # takroriy yuborish ikki baravar qilmaydi
+        r = await client.post(f"{BASE}/device/sites", json=payload, headers=dev)
+        assert r.status_code == 204, r.text
+
+    r = await client.get(f"{BASE}/children/{cid}/sites", headers=auth)
+    assert r.status_code == 200, r.text
+    sites = r.json()["sites"]
+    assert [s["domain"] for s in sites] == ["wikipedia.org", "youtube.com"]
+    assert sites[1]["visits"] == 4
+    assert sites[1]["seconds"] == 900
+
+    r = await client.post(
+        f"{BASE}/device/sites",
+        json={"day": day, "items": [{"domain": "Bad Domain!"}]},
+        headers=dev,
+    )
+    assert r.status_code == 422

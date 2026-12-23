@@ -7,8 +7,8 @@ import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-
 import 'package:hushyor/core/guard/guard.dart';
+import 'package:hushyor/core/l10n/l10n.dart';
 import 'package:hushyor/core/network/api_client.dart';
 import 'package:hushyor/core/theme/colors.dart';
 import 'package:hushyor/core/theme/radii.dart';
@@ -145,18 +145,20 @@ class _MyCodeCardState extends State<MyCodeCard> with WidgetsBindingObserver {
       if (!mounted) return;
       setState(() => _guardStatus = status);
       childPhoneLinked.value = _linked;
-      final who = s.parentName == null ? 'Ota-onangiz' : s.parentName!;
+      final who = s.parentName == null ? 'Ota-onangiz'.tr : s.parentName!;
       final ok = await showHSheet(
         context,
         icon: CupertinoIcons.checkmark_shield_fill,
         tone: BadgeTone.green,
-        title: 'Telefon ulandi',
-        text:
-            '$who bu telefonni ulandi. Ekran vaqtini hisoblash uchun '
-            '“Foydalanish ma’lumotlari”ga ruxsat bering: ro‘yxatdan Hushyor’ni '
-            'tanlab, ruxsatni yoqing. Xabar va suratlaringiz o‘qilmaydi.',
-        actionLabel: 'Ruxsat berish',
-        cancelLabel: 'Keyinroq',
+        title: 'Telefon ulandi'.tr,
+        text: trf(
+          '{0} bu telefonni ulandi. Ekran vaqtini hisoblash uchun '
+          '“Foydalanish ma’lumotlari”ga ruxsat bering: ro‘yxatdan Hushyor’ni '
+          'tanlab, ruxsatni yoqing. Xabar va suratlaringiz o‘qilmaydi.',
+          [who],
+        ),
+        actionLabel: 'Ruxsat berish'.tr,
+        cancelLabel: 'Keyinroq'.tr,
       );
       if (ok) await _guard.openUsageAccessSettings();
     } on ApiError {
@@ -173,7 +175,7 @@ class _MyCodeCardState extends State<MyCodeCard> with WidgetsBindingObserver {
     if (!mounted) return;
     ScaffoldMessenger.of(
       context,
-    ).showSnackBar(const SnackBar(content: Text('Kod nusxalandi')));
+    ).showSnackBar(SnackBar(content: Text('Kod nusxalandi'.tr)));
   }
 
   @override
@@ -188,7 +190,7 @@ class _MyCodeCardState extends State<MyCodeCard> with WidgetsBindingObserver {
           child: Center(
             child: _failed
                 ? Text(
-                    'Kod olinmadi. Qayta urinish uchun bosing.',
+                    'Kod olinmadi. Qayta urinish uchun bosing.'.tr,
                     style: AppTypography.bodySmall.copyWith(
                       color: AppColors.slate,
                     ),
@@ -203,7 +205,7 @@ class _MyCodeCardState extends State<MyCodeCard> with WidgetsBindingObserver {
     final ss = (left.inSeconds % 60).clamp(0, 59).toString().padLeft(2, '0');
     return Container(
       padding: const EdgeInsets.all(AppSpacing.xl),
-      decoration: const BoxDecoration(
+      decoration: BoxDecoration(
         gradient: LinearGradient(
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
@@ -217,9 +219,9 @@ class _MyCodeCardState extends State<MyCodeCard> with WidgetsBindingObserver {
           Row(
             children: [
               Text(
-                'Ulanish kodingiz',
+                'Ulanish kodingiz'.tr,
                 style: AppTypography.bodySmall.copyWith(
-                  color: AppColors.white.withValues(alpha: 0.85),
+                  color: AppColors.onBrand.withValues(alpha: 0.85),
                 ),
               ),
               const Spacer(),
@@ -229,13 +231,13 @@ class _MyCodeCardState extends State<MyCodeCard> with WidgetsBindingObserver {
                   vertical: 4,
                 ),
                 decoration: BoxDecoration(
-                  color: AppColors.white.withValues(alpha: 0.18),
+                  color: AppColors.onBrand.withValues(alpha: 0.18),
                   borderRadius: AppRadii.pill,
                 ),
                 child: Text(
-                  'Yangilanadi: $mm:$ss',
+                  trf('Yangilanadi: {0}:{1}', [mm, ss]),
                   style: AppTypography.caption.copyWith(
-                    color: AppColors.white,
+                    color: AppColors.onBrand,
                     fontWeight: FontWeight.w600,
                     fontFeatures: const [FontFeature.tabularFigures()],
                   ),
@@ -255,7 +257,7 @@ class _MyCodeCardState extends State<MyCodeCard> with WidgetsBindingObserver {
                     child: Text(
                       '${code.code.substring(0, 3)} ${code.code.substring(3)}',
                       style: AppTypography.display.copyWith(
-                        color: AppColors.white,
+                        color: AppColors.onBrand,
                         fontSize: 46,
                         letterSpacing: 4,
                         fontFeatures: const [FontFeature.tabularFigures()],
@@ -265,7 +267,7 @@ class _MyCodeCardState extends State<MyCodeCard> with WidgetsBindingObserver {
                 ),
                 Icon(
                   CupertinoIcons.doc_on_doc,
-                  color: AppColors.white.withValues(alpha: 0.85),
+                  color: AppColors.onBrand.withValues(alpha: 0.85),
                 ),
               ],
             ),
@@ -273,9 +275,10 @@ class _MyCodeCardState extends State<MyCodeCard> with WidgetsBindingObserver {
           const SizedBox(height: AppSpacing.sm),
           Text(
             'Ota-onangiz shu kodni o‘z ilovasida kiritsa, bu telefon '
-            'unga ulanadi. Kod har soatda o‘zgaradi.',
+                    'unga ulanadi. Kod har soatda o‘zgaradi.'
+                .tr,
             style: AppTypography.caption.copyWith(
-              color: AppColors.white.withValues(alpha: 0.85),
+              color: AppColors.onBrand.withValues(alpha: 0.85),
             ),
           ),
         ],
@@ -301,7 +304,7 @@ class _MyCodeCardState extends State<MyCodeCard> with WidgetsBindingObserver {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      'Bu telefon ulangan',
+                      'Bu telefon ulangan'.tr,
                       style: AppTypography.body.copyWith(
                         fontWeight: FontWeight.w600,
                       ),
@@ -309,8 +312,8 @@ class _MyCodeCardState extends State<MyCodeCard> with WidgetsBindingObserver {
                     const SizedBox(height: 2),
                     Text(
                       usage
-                          ? 'Ekran vaqti ota-onaga yuborilmoqda'
-                          : 'Foydalanish ma’lumotlariga ruxsat kerak',
+                          ? 'Ekran vaqti ota-onaga yuborilmoqda'.tr
+                          : 'Foydalanish ma’lumotlariga ruxsat kerak'.tr,
                       style: AppTypography.caption.copyWith(
                         color: usage ? AppColors.green : AppColors.crimson,
                       ),
@@ -323,7 +326,7 @@ class _MyCodeCardState extends State<MyCodeCard> with WidgetsBindingObserver {
           if (!usage) ...[
             const SizedBox(height: AppSpacing.lg),
             HButton(
-              label: 'Ruxsat berish',
+              label: 'Ruxsat berish'.tr,
               onPressed: () => unawaited(_guard.openUsageAccessSettings()),
             ),
           ],

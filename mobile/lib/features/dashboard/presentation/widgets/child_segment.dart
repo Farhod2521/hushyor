@@ -1,6 +1,7 @@
 // ChildSegment — farzandlar orasida almashish (iOS segmented control).
 import 'package:flutter/cupertino.dart';
 
+import 'package:hushyor/core/l10n/l10n.dart';
 import 'package:hushyor/core/theme/colors.dart';
 import 'package:hushyor/core/theme/spacing.dart';
 import 'package:hushyor/core/theme/typography.dart';
@@ -99,10 +100,10 @@ class ChildSegment extends StatelessWidget {
                                               c.name,
                                               maxLines: 1,
                                               overflow: TextOverflow.ellipsis,
-                                              style:
-                                                  AppTypography.body.copyWith(
-                                                fontWeight: FontWeight.w600,
-                                              ),
+                                              style: AppTypography.body
+                                                  .copyWith(
+                                                    fontWeight: FontWeight.w600,
+                                                  ),
                                             ),
                                           ),
                                         ],
@@ -120,14 +121,14 @@ class ChildSegment extends StatelessWidget {
               },
             ),
           ),
-          Container(width: 1, height: 26, color: const Color(0xFFC6CBDC)),
+          Container(width: 1, height: 26, color: AppColors.divider),
           SizedBox(
             width: _addWidth,
             height: _height,
             child: Pressable(
               onTap: onAdd,
               scale: 0.88,
-              semanticLabel: 'Farzand qo‘shish',
+              semanticLabel: 'Farzand qo‘shish'.tr,
               child: const Icon(CupertinoIcons.add, size: 24),
             ),
           ),

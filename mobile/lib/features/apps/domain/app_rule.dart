@@ -73,9 +73,34 @@ class AppsOverview extends Equatable {
   List<Object?> get props => [apps, blockedAttempts];
 }
 
+/// Farzand brauzerda ochgan sayt (faqat domen).
+class SiteVisit extends Equatable {
+  const SiteVisit({
+    required this.domain,
+    required this.visits,
+    required this.seconds,
+    this.browserLabel,
+    this.lastAt,
+  });
+
+  final String domain;
+  final int visits;
+  final int seconds;
+
+  /// Qaysi brauzerda ochilgani ("Chrome").
+  final String? browserLabel;
+  final DateTime? lastAt;
+
+  @override
+  List<Object?> get props => [domain, visits, seconds, browserLabel, lastAt];
+}
+
 abstract interface class AppsRepository {
   /// GET /children/{id}/apps
   Future<AppsOverview> overview(String childId);
+
+  /// GET /children/{id}/sites — bugun ochilgan saytlar (oxirgisi birinchi).
+  Future<List<SiteVisit>> sites(String childId);
 
   /// PUT /children/{id}/apps/{package}/rule
   Future<void> setBlocked(

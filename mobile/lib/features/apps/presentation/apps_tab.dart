@@ -4,6 +4,7 @@ import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
+import 'package:hushyor/core/l10n/l10n.dart';
 import 'package:hushyor/core/theme/colors.dart';
 import 'package:hushyor/core/theme/radii.dart';
 import 'package:hushyor/core/theme/spacing.dart';
@@ -24,13 +25,13 @@ import 'package:hushyor/features/dashboard/presentation/widgets/app_icon.dart';
 enum _Status { all, allowed, blocked }
 
 /// Kategoriya chip'i: null — barchasi.
-const _categories = <(AppCategory?, String, IconData)>[
-  (null, 'Barchasi', CupertinoIcons.square_grid_2x2),
-  (AppCategory.social, 'Ijtimoiy', CupertinoIcons.person_2),
-  (AppCategory.games, 'O‘yinlar', CupertinoIcons.game_controller),
-  (AppCategory.video, 'Video', CupertinoIcons.play_circle),
-  (AppCategory.education, 'Ta’lim', CupertinoIcons.book),
-  (AppCategory.other, 'Boshqa', CupertinoIcons.ellipsis_circle),
+List<(AppCategory?, String, IconData)> get _categories => [
+  (null, 'Barchasi'.tr, CupertinoIcons.square_grid_2x2),
+  (AppCategory.social, 'Ijtimoiy'.tr, CupertinoIcons.person_2),
+  (AppCategory.games, 'O‘yinlar'.tr, CupertinoIcons.game_controller),
+  (AppCategory.video, 'Video'.tr, CupertinoIcons.play_circle),
+  (AppCategory.education, 'Ta’lim'.tr, CupertinoIcons.book),
+  (AppCategory.other, 'Boshqa'.tr, CupertinoIcons.ellipsis_circle),
 ];
 
 class AppsTab extends StatefulWidget {
@@ -99,9 +100,9 @@ class _AppsTabState extends State<AppsTab> {
         Row(
           children: [
             for (final (i, (status, label, count)) in [
-              (_Status.all, 'Barchasi', apps.length),
-              (_Status.allowed, 'Ruxsat', allowed),
-              (_Status.blocked, 'Bloklangan', apps.length - allowed),
+              (_Status.all, 'Barchasi'.tr, apps.length),
+              (_Status.allowed, 'Ruxsat'.tr, allowed),
+              (_Status.blocked, 'Bloklangan'.tr, apps.length - allowed),
             ].indexed) ...[
               if (i > 0) const SizedBox(width: AppSpacing.sm),
               Expanded(
@@ -135,12 +136,13 @@ class _AppsTabState extends State<AppsTab> {
               onTap: () => showSoonSheet(
                 context,
                 icon: CupertinoIcons.slider_horizontal_3,
-                title: 'Saralash',
+                title: 'Saralash'.tr,
                 text:
                     'Ilovalarni vaqt, limit yoki nomi bo‘yicha '
-                    'saralaysiz.',
+                            'saralaysiz.'
+                        .tr,
               ),
-              semanticLabel: 'Saralash',
+              semanticLabel: 'Saralash'.tr,
               child: Container(
                 width: 48,
                 height: 48,
@@ -183,9 +185,10 @@ class _AppsTabState extends State<AppsTab> {
             child: Text(
               apps.isEmpty
                   ? 'Ilovalar ro‘yxati hali kelmadi.\n'
-                        'Farzand telefoni ulangach, bir necha daqiqada '
-                        'shu yerda ko‘rinadi.'
-                  : 'Hech narsa topilmadi',
+                            'Farzand telefoni ulangach, bir necha daqiqada '
+                            'shu yerda ko‘rinadi.'
+                        .tr
+                  : 'Hech narsa topilmadi'.tr,
               textAlign: TextAlign.center,
               style: AppTypography.bodySmall.copyWith(color: AppColors.muted),
             ),
@@ -205,8 +208,8 @@ class _AppsTabState extends State<AppsTab> {
                 children: [
                   Text(
                     _expanded
-                        ? 'Kamroq ko‘rsatish'
-                        : 'Barchasini ko‘rish (${filtered.length})',
+                        ? 'Kamroq ko‘rsatish'.tr
+                        : trf('Barchasini ko‘rish ({0})', [filtered.length]),
                     style: AppTypography.bodySmall.copyWith(
                       color: AppColors.brandBlue,
                       fontWeight: FontWeight.w600,
@@ -229,32 +232,34 @@ class _AppsTabState extends State<AppsTab> {
           children: [
             Expanded(
               child: HButton(
-                label: 'Ilova qo‘shish',
+                label: 'Ilova qo‘shish'.tr,
                 icon: CupertinoIcons.add,
                 onPressed: () => showSoonSheet(
                   context,
                   icon: CupertinoIcons.add,
-                  title: 'Ilova qo‘shish',
+                  title: 'Ilova qo‘shish'.tr,
                   text:
                       'Farzand telefoniga o‘rnatilmagan ilovaga ham '
-                      'oldindan qoida qo‘yasiz.',
+                              'oldindan qoida qo‘yasiz.'
+                          .tr,
                 ),
               ),
             ),
             const SizedBox(width: AppSpacing.md),
             Expanded(
               child: HButton(
-                label: 'Guruhlab',
+                label: 'Guruhlab'.tr,
                 icon: CupertinoIcons.square_grid_2x2,
                 variant: HButtonVariant.secondary,
                 onPressed: () => showSoonSheet(
                   context,
                   icon: CupertinoIcons.square_grid_2x2_fill,
                   tone: BadgeTone.violet,
-                  title: 'Guruhlab boshqarish',
+                  title: 'Guruhlab boshqarish'.tr,
                   text:
                       'Bir nechta ilovaga, masalan barcha o‘yinlarga, '
-                      'bitta umumiy limit qo‘yasiz.',
+                              'bitta umumiy limit qo‘yasiz.'
+                          .tr,
                 ),
               ),
             ),
@@ -280,7 +285,7 @@ class _TodayAppsCard extends StatelessWidget {
     final over = (ratio ?? 0) > 1;
     return BentoCard(
       border: AppColors.white,
-      gradient: const LinearGradient(
+      gradient: LinearGradient(
         begin: Alignment.topLeft,
         end: Alignment.bottomRight,
         colors: [AppColors.white, AppColors.mist],
@@ -299,7 +304,7 @@ class _TodayAppsCard extends StatelessWidget {
               const Icon(CupertinoIcons.square_stack_3d_up, size: 19),
               const SizedBox(width: 6),
               Text(
-                'Bugungi ilovalar',
+                'Bugungi ilovalar'.tr,
                 style: AppTypography.bodySmall.copyWith(
                   fontWeight: FontWeight.w600,
                 ),
@@ -325,8 +330,8 @@ class _TodayAppsCard extends StatelessWidget {
                 children: [
                   TextSpan(
                     text: limit % 60 == 0
-                        ? '${limit ~/ 60} soatlik limitning '
-                        : 'Kunlik limitning ',
+                        ? trf('{0} soatlik limitning ', [limit ~/ 60])
+                        : 'Kunlik limitning '.tr,
                   ),
                   TextSpan(
                     text: '${(ratio * 100).round()}%',
@@ -382,11 +387,12 @@ class ChangeChip extends StatelessWidget {
   Widget build(BuildContext context) {
     final less = percent < 0;
     final fg = less ? AppColors.mintText : AppColors.coral;
+    final sign = less ? '−' : '+';
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
       decoration: BoxDecoration(
         color: onDark
-            ? AppColors.white.withValues(alpha: 0.92)
+            ? AppColors.onBrand.withValues(alpha: 0.92)
             : (less ? AppColors.greenSoft : AppColors.coralSoft),
         borderRadius: AppRadii.pill,
       ),
@@ -400,7 +406,7 @@ class ChangeChip extends StatelessWidget {
           ),
           const SizedBox(width: 3),
           Text(
-            '${less ? '−' : '+'}${percent.abs()}% kechagiga nisbatan',
+            trf('{0}{1}% kechagiga nisbatan', [sign, percent.abs()]),
             style: AppTypography.caption.copyWith(
               fontSize: 11.5,
               color: fg,
@@ -418,16 +424,16 @@ class ProgressLine extends StatelessWidget {
     required this.value,
     this.over = false,
     this.height = 8,
-    this.color = AppColors.chartSocial,
-    this.track = AppColors.hairline,
+    this.color,
+    this.track,
     super.key,
   });
 
   final double value;
   final bool over;
   final double height;
-  final Color color;
-  final Color track;
+  final Color? color;
+  final Color? track;
 
   @override
   Widget build(BuildContext context) {
@@ -439,8 +445,8 @@ class ProgressLine extends StatelessWidget {
         value: v,
         minHeight: height,
         borderRadius: AppRadii.pill,
-        backgroundColor: track,
-        color: over ? AppColors.coral : color,
+        backgroundColor: track ?? AppColors.hairline,
+        color: over ? AppColors.coral : (color ?? AppColors.chartSocial),
       ),
     );
   }
@@ -478,7 +484,7 @@ class _StatusChip extends StatelessWidget {
         padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm),
         decoration: BoxDecoration(
           gradient: selected
-              ? const LinearGradient(
+              ? LinearGradient(
                   colors: [AppColors.brandBlue, AppColors.brandBlueDeep],
                 )
               : null,
@@ -494,14 +500,14 @@ class _StatusChip extends StatelessWidget {
               Icon(
                 icon,
                 size: 18,
-                color: selected ? AppColors.white : iconColor,
+                color: selected ? AppColors.onBrand : iconColor,
               ),
               const SizedBox(width: 6),
               Text(
                 label,
                 style: AppTypography.bodySmall.copyWith(
                   fontSize: 14,
-                  color: selected ? AppColors.white : AppColors.ink,
+                  color: selected ? AppColors.onBrand : AppColors.ink,
                   fontWeight: FontWeight.w600,
                 ),
               ),
@@ -520,7 +526,7 @@ class _SearchField extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    const border = OutlineInputBorder(
+    final border = OutlineInputBorder(
       borderRadius: AppRadii.pill,
       borderSide: BorderSide(color: AppColors.hairline),
     );
@@ -531,9 +537,9 @@ class _SearchField extends StatelessWidget {
         textInputAction: TextInputAction.search,
         style: AppTypography.bodySmall,
         decoration: InputDecoration(
-          hintText: 'Ilova nomini qidirish...',
+          hintText: 'Ilova nomini qidirish...'.tr,
           hintStyle: AppTypography.bodySmall.copyWith(color: AppColors.muted),
-          prefixIcon: const Icon(
+          prefixIcon: Icon(
             CupertinoIcons.search,
             size: 20,
             color: AppColors.muted,
@@ -544,7 +550,7 @@ class _SearchField extends StatelessWidget {
           border: border,
           enabledBorder: border,
           focusedBorder: border.copyWith(
-            borderSide: const BorderSide(color: AppColors.brandBlue),
+            borderSide: BorderSide(color: AppColors.brandBlue),
           ),
         ),
       ),
@@ -668,10 +674,13 @@ class _AppRow extends StatelessWidget {
             ),
           ),
           const SizedBox(width: AppSpacing.sm),
-          _StatusPill(blocked: app.blocked, onTap: () => _toggle(context, app)),
+          AppStatusPill(
+            blocked: app.blocked,
+            onTap: () => toggleAppBlocked(context, app),
+          ),
           Pressable(
-            onTap: () => _more(context),
-            semanticLabel: '${app.name} amallari',
+            onTap: () => showAppActions(context, app),
+            semanticLabel: trf('{0} amallari', [app.name]),
             child: const SizedBox(
               width: 34,
               height: 44,
@@ -682,48 +691,49 @@ class _AppRow extends StatelessWidget {
       ),
     );
   }
+}
 
-  Future<void> _more(BuildContext context) async {
-    final action = await showOptionsSheet<String>(
-      context,
-      title: app.name,
-      options: [
-        SheetOption(
-          value: 'toggle',
-          label: app.blocked ? 'Ruxsat berish' : 'Bloklash',
-          color: app.blocked ? AppColors.mintText : AppColors.crimson,
-          leading: Icon(
-            app.blocked
-                ? CupertinoIcons.checkmark_circle
-                : CupertinoIcons.nosign,
-            color: app.blocked ? AppColors.green : AppColors.crimson,
-          ),
+/// Ilova amallari: bloklash / ruxsat berish, kunlik limit.
+Future<void> showAppActions(BuildContext context, AppRule app) async {
+  final action = await showOptionsSheet<String>(
+    context,
+    title: app.name,
+    options: [
+      SheetOption(
+        value: 'toggle',
+        label: app.blocked ? 'Ruxsat berish'.tr : 'Bloklash'.tr,
+        color: app.blocked ? AppColors.mintText : AppColors.crimson,
+        leading: Icon(
+          app.blocked ? CupertinoIcons.checkmark_circle : CupertinoIcons.nosign,
+          color: app.blocked ? AppColors.green : AppColors.crimson,
         ),
-        const SheetOption(
-          value: 'limit',
-          label: 'Kunlik limitni o‘zgartirish',
-          leading: Icon(CupertinoIcons.timer, color: AppColors.brandBlue),
+      ),
+      SheetOption(
+        value: 'limit',
+        label: 'Kunlik limitni o‘zgartirish'.tr,
+        leading: Icon(CupertinoIcons.timer, color: AppColors.brandBlue),
+      ),
+    ],
+  );
+  if (!context.mounted) return;
+  switch (action) {
+    case 'toggle':
+      await toggleAppBlocked(context, app);
+    case 'limit':
+      await showSoonSheet(
+        context,
+        icon: CupertinoIcons.timer,
+        title: 'Kunlik limit'.tr,
+        text: trf(
+          '{0} uchun kuniga qancha vaqt ruxsat berishni '
+          'tanlaysiz.',
+          [app.name],
         ),
-      ],
-    );
-    if (!context.mounted) return;
-    switch (action) {
-      case 'toggle':
-        await _toggle(context, app);
-      case 'limit':
-        await showSoonSheet(
-          context,
-          icon: CupertinoIcons.timer,
-          title: 'Kunlik limit',
-          text:
-              '${app.name} uchun kuniga qancha vaqt ruxsat berishni '
-              'tanlaysiz.',
-        );
-    }
+      );
   }
 }
 
-Future<void> _toggle(BuildContext context, AppRule app) async {
+Future<void> toggleAppBlocked(BuildContext context, AppRule app) async {
   final messenger = ScaffoldMessenger.of(context);
   final ok = await context.read<AppsCubit>().setBlocked(
     app.packageName,
@@ -735,30 +745,37 @@ Future<void> _toggle(BuildContext context, AppRule app) async {
       SnackBar(
         content: Text(
           !ok
-              ? 'O‘zgarishni saqlab bo‘lmadi'
+              ? 'O‘zgarishni saqlab bo‘lmadi'.tr
               : app.blocked
-              ? '${app.name} uchun ruxsat berildi'
-              : '${app.name} bloklandi',
+              ? trf('{0} uchun ruxsat berildi', [app.name])
+              : trf('{0} bloklandi', [app.name]),
         ),
       ),
     );
 }
 
-class _StatusPill extends StatelessWidget {
-  const _StatusPill({required this.blocked, required this.onTap});
+/// "Ruxsat etilgan" / "Bloklangan" tugmasi; bosilsa holat almashadi.
+class AppStatusPill extends StatelessWidget {
+  const AppStatusPill({
+    required this.blocked,
+    required this.onTap,
+    this.width = 112,
+    super.key,
+  });
 
   final bool blocked;
-  final VoidCallback onTap;
+  final VoidCallback? onTap;
+  final double width;
 
   @override
   Widget build(BuildContext context) {
     final color = blocked ? AppColors.crimson : AppColors.mintText;
     return Pressable(
       onTap: onTap,
-      semanticLabel: blocked ? 'Bloklangan' : 'Ruxsat etilgan',
+      semanticLabel: blocked ? 'Bloklangan'.tr : 'Ruxsat etilgan'.tr,
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 200),
-        width: 112,
+        width: width,
         height: 36,
         padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm),
         decoration: BoxDecoration(
@@ -779,7 +796,7 @@ class _StatusPill extends StatelessWidget {
               ),
               const SizedBox(width: 5),
               Text(
-                blocked ? 'Bloklangan' : 'Ruxsat etilgan',
+                blocked ? 'Bloklangan'.tr : 'Ruxsat etilgan'.tr,
                 style: AppTypography.caption.copyWith(
                   fontSize: 12.5,
                   color: color,
@@ -806,12 +823,12 @@ class _Retry extends StatelessWidget {
       child: Column(
         children: [
           Text(
-            'Ilovalar ro‘yxati yuklanmadi',
+            'Ilovalar ro‘yxati yuklanmadi'.tr,
             style: AppTypography.bodySmall.copyWith(color: AppColors.muted),
           ),
           const SizedBox(height: AppSpacing.md),
           HButton(
-            label: 'Qayta urinish',
+            label: 'Qayta urinish'.tr,
             variant: HButtonVariant.secondary,
             onPressed: onRetry,
           ),

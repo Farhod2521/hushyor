@@ -6,6 +6,7 @@ import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
+import 'package:hushyor/core/l10n/l10n.dart';
 import 'package:hushyor/core/theme/colors.dart';
 import 'package:hushyor/core/theme/radii.dart';
 import 'package:hushyor/core/theme/spacing.dart';
@@ -52,7 +53,7 @@ class ChildrenTab extends StatelessWidget {
           children: [
             Expanded(
               child: Text(
-                'Farzandlarim',
+                'Farzandlarim'.tr,
                 style: AppTypography.h2.copyWith(fontWeight: FontWeight.w800),
               ),
             ),
@@ -71,14 +72,14 @@ class ChildrenTab extends StatelessWidget {
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    const Icon(
+                    Icon(
                       CupertinoIcons.add,
                       size: 17,
                       color: AppColors.brandBlue,
                     ),
                     const SizedBox(width: 5),
                     Text(
-                      'Farzand qo‘shish',
+                      'Farzand qo‘shish'.tr,
                       style: AppTypography.caption.copyWith(
                         color: AppColors.brandBlue,
                         fontWeight: FontWeight.w600,
@@ -95,7 +96,7 @@ class ChildrenTab extends StatelessWidget {
         const SizedBox(height: AppSpacing.lg),
         if (!d.summary.paired) ...[
           HButton(
-            label: '${d.selected.name} telefonini ulash',
+            label: trf('{0} telefonini ulash', [d.selected.name]),
             icon: CupertinoIcons.link,
             onPressed: () => startPairing(
               context,
@@ -266,12 +267,12 @@ class _ActivityCard extends StatelessWidget {
     final ratio = limit == null || limit == 0 ? null : screen / limit;
     final left = limit == null ? null : math.max(0, limit - screen);
     final change = summary.changePercent;
-    final faint = AppColors.white.withValues(alpha: 0.75);
+    final faint = AppColors.onBrand.withValues(alpha: 0.75);
 
     return Container(
       padding: const EdgeInsets.all(AppSpacing.lg),
       decoration: BoxDecoration(
-        gradient: const LinearGradient(
+        gradient: LinearGradient(
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
           colors: [AppColors.chartSocial, AppColors.brandBlueDeep],
@@ -292,11 +293,11 @@ class _ActivityCard extends StatelessWidget {
             children: [
               Flexible(
                 child: Text(
-                  '${child.name} — bugungi faoliyat',
+                  trf('{0} — bugungi faoliyat', [child.name]),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: AppTypography.bodySmall.copyWith(
-                    color: AppColors.white,
+                    color: AppColors.onBrand,
                     fontWeight: FontWeight.w700,
                   ),
                 ),
@@ -307,7 +308,7 @@ class _ActivityCard extends StatelessWidget {
                 decoration: BoxDecoration(
                   color: child.isOnline
                       ? AppColors.greenSoft
-                      : AppColors.white.withValues(alpha: 0.2),
+                      : AppColors.onBrand.withValues(alpha: 0.2),
                   borderRadius: AppRadii.pill,
                 ),
                 child: Text(
@@ -316,7 +317,7 @@ class _ActivityCard extends StatelessWidget {
                     fontSize: 11,
                     color: child.isOnline
                         ? AppColors.mintText
-                        : AppColors.white,
+                        : AppColors.onBrand,
                     fontWeight: FontWeight.w600,
                   ),
                 ),
@@ -340,7 +341,7 @@ class _ActivityCard extends StatelessWidget {
                         ),
                         const SizedBox(width: 4),
                         Text(
-                          'Ekran vaqti',
+                          'Ekran vaqti'.tr,
                           style: AppTypography.caption.copyWith(color: faint),
                         ),
                       ],
@@ -354,7 +355,7 @@ class _ActivityCard extends StatelessWidget {
                           fontSize: 30,
                           height: 1.2,
                           letterSpacing: -1,
-                          color: AppColors.white,
+                          color: AppColors.onBrand,
                         ),
                       ),
                     ),
@@ -376,10 +377,10 @@ class _ActivityCard extends StatelessWidget {
                     children: [
                       Text(
                         limit == null
-                            ? 'Kunlik limit yo‘q'
-                            : 'Kunlik limit: ${formatLimit(limit)}',
+                            ? 'Kunlik limit yo‘q'.tr
+                            : trf('Kunlik limit: {0}', [formatLimit(limit)]),
                         style: AppTypography.caption.copyWith(
-                          color: AppColors.white,
+                          color: AppColors.onBrand,
                           fontWeight: FontWeight.w600,
                         ),
                       ),
@@ -392,14 +393,16 @@ class _ActivityCard extends StatelessWidget {
                                 value: ratio,
                                 over: ratio > 1,
                                 color: AppColors.mint,
-                                track: AppColors.white.withValues(alpha: 0.25),
+                                track: AppColors.onBrand.withValues(
+                                  alpha: 0.25,
+                                ),
                               ),
                             ),
                             const SizedBox(width: AppSpacing.sm),
                             Text(
                               '${(ratio * 100).round()}%',
                               style: AppTypography.caption.copyWith(
-                                color: AppColors.white,
+                                color: AppColors.onBrand,
                                 fontWeight: FontWeight.w700,
                               ),
                             ),
@@ -415,7 +418,7 @@ class _ActivityCard extends StatelessWidget {
           MiniBars(
             hours: summary.hours,
             height: 40,
-            color: AppColors.white.withValues(alpha: 0.45),
+            color: AppColors.onBrand.withValues(alpha: 0.45),
             peakColor: AppColors.mint,
             labelColor: faint,
           ),
@@ -428,19 +431,23 @@ class _ActivityCard extends StatelessWidget {
                   (
                     CupertinoIcons.square_grid_2x2,
                     BadgeTone.blue,
-                    'Faol ilovalar',
-                    overview == null ? '—' : '${overview!.activeApps} ta',
+                    'Faol ilovalar'.tr,
+                    overview == null
+                        ? '—'
+                        : trf('{0} ta', [overview!.activeApps]),
                   ),
                   (
                     CupertinoIcons.nosign,
                     BadgeTone.crimson,
-                    'Bloklangan urinishlar',
-                    overview == null ? '—' : '${overview!.blockedAttempts} ta',
+                    'Bloklangan urinishlar'.tr,
+                    overview == null
+                        ? '—'
+                        : trf('{0} ta', [overview!.blockedAttempts]),
                   ),
                   (
                     CupertinoIcons.hourglass,
                     BadgeTone.blue,
-                    'Qolgan vaqt',
+                    'Qolgan vaqt'.tr,
                     left == null ? '—' : formatMinutes(left),
                   ),
                 ].indexed) ...[
@@ -520,7 +527,7 @@ class _TopAppsRow extends StatelessWidget {
             children: [
               Expanded(
                 child: Text(
-                  'Eng ko‘p ishlatilgan ilovalar',
+                  'Eng ko‘p ishlatilgan ilovalar'.tr,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: AppTypography.bodySmall.copyWith(
@@ -533,13 +540,13 @@ class _TopAppsRow extends StatelessWidget {
                 child: Row(
                   children: [
                     Text(
-                      'Barchasi',
+                      'Barchasi'.tr,
                       style: AppTypography.caption.copyWith(
                         color: AppColors.brandBlue,
                         fontWeight: FontWeight.w600,
                       ),
                     ),
-                    const Icon(
+                    Icon(
                       CupertinoIcons.chevron_right,
                       size: 14,
                       color: AppColors.brandBlue,
@@ -551,10 +558,10 @@ class _TopAppsRow extends StatelessWidget {
           ),
           const SizedBox(height: AppSpacing.md),
           if (shown.isEmpty)
-            const Padding(
-              padding: EdgeInsets.symmetric(vertical: AppSpacing.md),
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: AppSpacing.md),
               child: Text(
-                'Bugun hali ilova ishlatilmagan',
+                'Bugun hali ilova ishlatilmagan'.tr,
                 textAlign: TextAlign.center,
                 style: AppTypography.caption,
               ),
@@ -609,39 +616,40 @@ class _Actions extends StatelessWidget {
       (
         CupertinoIcons.pause_circle,
         BadgeTone.blue,
-        'Vaqtni to‘xtatish',
+        'Vaqtni to‘xtatish'.tr,
         () => _pause(context),
       ),
       (
         CupertinoIcons.calendar,
         BadgeTone.green,
-        'Kun tartibi',
+        'Kun tartibi'.tr,
         () => showSoonSheet(
           context,
           icon: CupertinoIcons.calendar,
           tone: BadgeTone.green,
-          title: 'Kun tartibi',
-          text: 'Uyqu, dars va oila vaqtida telefon o‘zi cheklanadi.',
+          title: 'Kun tartibi'.tr,
+          text: 'Uyqu, dars va oila vaqtida telefon o‘zi cheklanadi.'.tr,
         ),
       ),
       (
         CupertinoIcons.square_grid_2x2,
         BadgeTone.violet,
-        'Ilovalarni boshqarish',
+        'Ilovalarni boshqarish'.tr,
         onOpenApps,
       ),
       (
         CupertinoIcons.shield,
         BadgeTone.crimson,
-        'Cheklovlar',
+        'Cheklovlar'.tr,
         () => showSoonSheet(
           context,
           icon: CupertinoIcons.shield_fill,
           tone: BadgeTone.crimson,
-          title: 'Cheklovlar',
+          title: 'Cheklovlar'.tr,
           text:
               'Kattalar uchun va qimor saytlari avtomatik bloklanadi, '
-              'ilova o‘rnatish ruxsat bilan bo‘ladi.',
+                      'ilova o‘rnatish ruxsat bilan bo‘ladi.'
+                  .tr,
         ),
       ),
     ];
@@ -696,11 +704,11 @@ class _Actions extends StatelessWidget {
     final ok = await showHSheet(
       context,
       icon: CupertinoIcons.pause_circle_fill,
-      title: '$childName telefonini to‘xtatasizmi?',
-      text: 'Telefon darhol qulflanadi. Qo‘ng‘iroq va SMS ishlayveradi.',
-      actionLabel: 'To‘xtatish',
+      title: trf('{0} telefonini to‘xtatasizmi?', [childName]),
+      text: 'Telefon darhol qulflanadi. Qo‘ng‘iroq va SMS ishlayveradi.'.tr,
+      actionLabel: 'To‘xtatish'.tr,
       actionVariant: HButtonVariant.danger,
-      cancelLabel: 'Bekor qilish',
+      cancelLabel: 'Bekor qilish'.tr,
     );
     if (!ok) return;
     final result = await cubit.lockNow();
@@ -710,8 +718,8 @@ class _Actions extends StatelessWidget {
         SnackBar(
           content: Text(
             result == LockResult.sent
-                ? 'Qulflash buyrug‘i yuborildi'
-                : 'Buyruqni yuborib bo‘lmadi',
+                ? 'Qulflash buyrug‘i yuborildi'.tr
+                : 'Buyruqni yuborib bo‘lmadi'.tr,
           ),
         ),
       );

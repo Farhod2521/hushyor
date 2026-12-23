@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="guard_accessibility_label">Hushyor himoyasi</string>
-    <string name="guard_accessibility_description">Ota-ona bloklagan yoki vaqti tugagan ilova ochilganda uni yopadi. Faqat qaysi ilova ochilgani aniqlanadi: ekrandagi matn, xabar va suratlar o‘qilmaydi.</string>
+    <string name="guard_accessibility_description">Ota-ona bloklagan yoki vaqti tugagan ilova ochilganda uni yopadi. Qaysi ilova ochilgani va brauzerda faqat sayt nomi (masalan, youtube.com) aniqlanib, ota-onaga yuboriladi. Xabar, sahifa matni va suratlar o‘qilmaydi.</string>
 </resources>

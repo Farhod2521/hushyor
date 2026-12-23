@@ -5,12 +5,12 @@ import 'package:hushyor/core/theme/colors.dart';
 import 'package:hushyor/core/theme/typography.dart';
 
 enum BadgeTone {
-  blue(Color(0xFF5B93FF), AppColors.brandBlue),
+  blue(Color(0xFF5B93FF), Color(0xFF1E5BFF)),
   violet(Color(0xFFAE97FF), Color(0xFF6E52F2)),
   orange(Color(0xFFFFA04A), Color(0xFFF96A12)),
   cyan(Color(0xFF4ED8E6), Color(0xFF0AA5BA)),
-  green(Color(0xFF63D68C), AppColors.green),
-  crimson(Color(0xFFF4547A), AppColors.crimson),
+  green(Color(0xFF63D68C), Color(0xFF2FB463)),
+  crimson(Color(0xFFF4547A), Color(0xFFE11D48)),
   telegram(Color(0xFF4FBDF0), Color(0xFF1E93D6));
 
   const BadgeTone(this.light, this.deep);
@@ -19,10 +19,10 @@ enum BadgeTone {
   final Color deep;
 
   LinearGradient get gradient => LinearGradient(
-        begin: Alignment.topLeft,
-        end: Alignment.bottomRight,
-        colors: [light, deep],
-      );
+    begin: Alignment.topLeft,
+    end: Alignment.bottomRight,
+    colors: [light, deep],
+  );
 }
 
 class IconBadge extends StatelessWidget {
@@ -53,7 +53,7 @@ class IconBadge extends StatelessWidget {
           ),
         ],
       ),
-      child: Icon(icon, color: AppColors.white, size: size * 0.54),
+      child: Icon(icon, color: AppColors.onBrand, size: size * 0.54),
     );
   }
 }
@@ -75,11 +75,11 @@ class PersonAvatar extends StatelessWidget {
 
   /// Har farzandga tartib bo'yicha o'z rangi.
   static BadgeTone toneAt(int i) => const [
-        BadgeTone.blue,
-        BadgeTone.violet,
-        BadgeTone.cyan,
-        BadgeTone.orange,
-      ][i % 4];
+    BadgeTone.blue,
+    BadgeTone.violet,
+    BadgeTone.cyan,
+    BadgeTone.orange,
+  ][i % 4];
 
   @override
   Widget build(BuildContext context) {
@@ -97,7 +97,7 @@ class PersonAvatar extends StatelessWidget {
           n.isEmpty ? '?' : n.characters.first.toUpperCase(),
           textScaler: TextScaler.noScaling,
           style: AppTypography.h3.copyWith(
-            color: AppColors.white,
+            color: AppColors.onBrand,
             fontWeight: FontWeight.w700,
             fontSize: size * 0.44,
             height: 1,
@@ -125,16 +125,14 @@ class BrandMark extends StatelessWidget {
           height: size,
           padding: EdgeInsets.all(size * 0.17),
           decoration: BoxDecoration(
-            gradient: const LinearGradient(
+            gradient: LinearGradient(
               begin: Alignment.topLeft,
               end: Alignment.bottomRight,
-              colors: [Color(0xFF3F7BFF), AppColors.brandBlueDeep],
+              colors: [const Color(0xFF3F7BFF), AppColors.brandBlueDeep],
             ),
             borderRadius: BorderRadius.circular(size * 0.28),
           ),
-          child: Image.asset(
-            'assets/images/logo.png',
-          ),
+          child: Image.asset('assets/images/logo.png'),
         ),
         SizedBox(width: size * 0.26),
         Text(

@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 
 import 'package:go_router/go_router.dart';
 
+import 'package:hushyor/core/l10n/l10n.dart';
 import 'package:hushyor/core/theme/colors.dart';
 import 'package:hushyor/core/theme/radii.dart';
 import 'package:hushyor/core/theme/spacing.dart';
@@ -45,8 +46,10 @@ class _SplashPageState extends State<SplashPage>
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    precacheImage(const AssetImage('assets/images/onboarding_family.jpg'),
-        context);
+    precacheImage(
+      const AssetImage('assets/images/onboarding_family.jpg'),
+      context,
+    );
   }
 
   @override
@@ -61,7 +64,7 @@ class _SplashPageState extends State<SplashPage>
       value: SystemUiOverlayStyle.light,
       child: Scaffold(
         body: DecoratedBox(
-          decoration: const BoxDecoration(
+          decoration: BoxDecoration(
             gradient: LinearGradient(
               begin: Alignment.topCenter,
               end: Alignment.bottomCenter,
@@ -72,10 +75,10 @@ class _SplashPageState extends State<SplashPage>
             fit: StackFit.expand,
             children: [
               // Logo ortidagi yumshoq nur.
-              const DecoratedBox(
+              DecoratedBox(
                 decoration: BoxDecoration(
                   gradient: RadialGradient(
-                    center: Alignment(0, -0.25),
+                    center: const Alignment(0, -0.25),
                     radius: 0.8,
                     colors: [AppColors.whiteTrack, Colors.transparent],
                   ),
@@ -104,7 +107,7 @@ class _SplashPageState extends State<SplashPage>
                         child: Text(
                           'Hushyor',
                           style: AppTypography.display.copyWith(
-                            color: AppColors.white,
+                            color: AppColors.onBrand,
                             fontSize: 48,
                             letterSpacing: -1,
                           ),
@@ -115,10 +118,10 @@ class _SplashPageState extends State<SplashPage>
                         controller: _controller,
                         delay: 0.2,
                         child: Text(
-                          'Ongingiz o‘zingizda\nqolsin',
+                          'Ongingiz o‘zingizda\nqolsin'.tr,
                           textAlign: TextAlign.center,
                           style: AppTypography.h3.copyWith(
-                            color: AppColors.white,
+                            color: AppColors.onBrand,
                             fontWeight: FontWeight.w500,
                             fontSize: 22,
                             height: 1.35,
@@ -157,7 +160,7 @@ class _Progress extends StatelessWidget {
           builder: (context, _) => LinearProgressIndicator(
             value: Curves.easeInOut.transform(controller.value),
             backgroundColor: AppColors.whiteTrack,
-            valueColor: const AlwaysStoppedAnimation(AppColors.white),
+            valueColor: const AlwaysStoppedAnimation(AppColors.onBrand),
           ),
         ),
       ),

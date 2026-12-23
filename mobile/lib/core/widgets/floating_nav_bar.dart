@@ -1,7 +1,4 @@
 // FloatingNavBar — pastdagi oq menyu: ikonka + nom, aktiv tab ko'k fonli.
-import 'dart:math' as math;
-import 'dart:ui';
-
 import 'package:flutter/material.dart';
 
 import 'package:hushyor/core/theme/colors.dart';
@@ -35,64 +32,53 @@ class FloatingNavBar extends StatelessWidget {
   final int currentIndex;
   final ValueChanged<int> onTap;
 
-  static const double height = 66;
-  static const _radius = BorderRadius.all(Radius.circular(24));
+  static const double height = 58;
+  static const _radius = BorderRadius.vertical(top: Radius.circular(26));
 
-  /// Kontent menyu ostida qolib ketmasligi uchun pastki bo'shliq.
-  /// `extendBody: true` Scaffold ichida padding.bottom menyuning to'liq
-  /// balandligiga teng bo'ladi; aks holda balandlik qo'lda hisoblanadi.
+  /// Kontent menyu ostida qolib ketmasligi uchun pastki bo'shliq:
+  /// menyu balandligi + tizim tugmalari zonasi.
   static double clearance(BuildContext context) =>
-      math.max(
-        MediaQuery.paddingOf(context).bottom,
-        math.max(MediaQuery.viewPaddingOf(context).bottom, AppSpacing.md) +
-            height,
-      ) +
+      height +
+      AppSpacing.sm +
+      MediaQuery.viewPaddingOf(context).bottom +
       AppSpacing.md;
 
   @override
   Widget build(BuildContext context) {
-    return SafeArea(
-      top: false,
-      minimum: const EdgeInsets.only(bottom: AppSpacing.md),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
-        child: DecoratedBox(
-          decoration: const BoxDecoration(
-            borderRadius: _radius,
-            boxShadow: [
-              BoxShadow(
-                color: Color(0x1F0F1A4A),
-                blurRadius: 30,
-                offset: Offset(0, 10),
-              ),
-            ],
+    // Menyu ekran tagiga yopishadi: ostida bo'shliq va kontent ko'rinmaydi.
+    final bottom = MediaQuery.viewPaddingOf(context).bottom;
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: AppColors.white,
+        borderRadius: _radius,
+        boxShadow: const [
+          BoxShadow(
+            color: Color(0x140F1A4A),
+            blurRadius: 24,
+            offset: Offset(0, -6),
           ),
-          child: ClipRRect(
-            borderRadius: _radius,
-            child: BackdropFilter(
-              filter: ImageFilter.blur(sigmaX: 22, sigmaY: 22),
-              child: Container(
-                height: height,
-                padding: const EdgeInsets.all(AppSpacing.sm - 2),
-                decoration: BoxDecoration(
-                  color: AppColors.white.withValues(alpha: 0.92),
-                  borderRadius: _radius,
-                  border: Border.all(color: AppColors.white, width: 1.5),
+        ],
+      ),
+      child: Padding(
+        padding: EdgeInsets.fromLTRB(
+          AppSpacing.md,
+          AppSpacing.sm,
+          AppSpacing.md,
+          bottom > 0 ? bottom : AppSpacing.sm,
+        ),
+        child: SizedBox(
+          height: height,
+          child: Row(
+            children: [
+              for (final (i, item) in items.indexed)
+                Expanded(
+                  child: _NavItem(
+                    item: item,
+                    active: i == currentIndex,
+                    onTap: () => onTap(i),
+                  ),
                 ),
-                child: Row(
-                  children: [
-                    for (final (i, item) in items.indexed)
-                      Expanded(
-                        child: _NavItem(
-                          item: item,
-                          active: i == currentIndex,
-                          onTap: () => onTap(i),
-                        ),
-                      ),
-                  ],
-                ),
-              ),
-            ),
+            ],
           ),
         ),
       ),
@@ -193,7 +179,7 @@ class CountBadge extends StatelessWidget {
                 count > 99 ? '99+' : '$count',
                 textScaler: TextScaler.noScaling,
                 style: AppTypography.caption.copyWith(
-                  color: AppColors.white,
+                  color: AppColors.onBrand,
                   fontSize: 11,
                   height: 1,
                   fontWeight: FontWeight.w700,

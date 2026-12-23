@@ -191,7 +191,11 @@ async def link_child(body: LinkIn, user: CurrentUser, session: SESSION) -> Child
                 "code": e.code, "message": e.message,
             }) from e
         owner = await session.get(User, target["user_id"])
-        name = body.name or (owner.first_name if owner else None) or "Farzand"
+        # Ism kiritilmasa, telefon egasining Telegram'dagi ism-familiyasi olinadi.
+        owner_name = " ".join(
+            p for p in ((owner.first_name, owner.last_name) if owner else ()) if p
+        )
+        name = body.name or owner_name or "Farzand"
         child = Child(
             id=str(uuid7()),
             parent_id=user.id,

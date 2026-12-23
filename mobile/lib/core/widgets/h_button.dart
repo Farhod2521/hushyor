@@ -38,12 +38,12 @@ class HButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final (Color? bg, Color fg) = switch (variant) {
-      HButtonVariant.primary => (null, AppColors.white),
+      HButtonVariant.primary => (null, AppColors.onBrand),
       HButtonVariant.secondary => (
         AppColors.periwinkle,
         AppColors.brandBlueDeep,
       ),
-      HButtonVariant.danger => (AppColors.crimson, AppColors.white),
+      HButtonVariant.danger => (AppColors.crimson, AppColors.onBrand),
       HButtonVariant.text => (null, AppColors.brandBlue),
     };
     final enabled = onPressed != null && !loading;
@@ -56,10 +56,10 @@ class HButton extends StatelessWidget {
           color: bg,
           borderRadius: AppRadii.buttonAll,
           gradient: primary
-              ? const LinearGradient(
+              ? LinearGradient(
                   begin: Alignment.topCenter,
                   end: Alignment.bottomCenter,
-                  colors: [Color(0xFF3B72FF), AppColors.brandBlueDeep],
+                  colors: [const Color(0xFF3B72FF), AppColors.brandBlueDeep],
                 )
               : null,
           boxShadow: primary && enabled ? AppShadows.brand : null,

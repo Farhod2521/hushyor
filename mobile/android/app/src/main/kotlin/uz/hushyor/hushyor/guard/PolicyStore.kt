@@ -39,6 +39,13 @@ object PolicyStore {
         return true
     }
 
+    /** Ota-ona qo'ygan ism va avatar (farzand telefonidagi bosh sahifa uchun). */
+    fun child(context: Context): Pair<String?, String?> = runCatching {
+        val json = prefs(context).getString(KEY_JSON, null) ?: return Pair(null, null)
+        val c = JSONObject(json).optJSONObject("child") ?: return Pair(null, null)
+        Pair(c.optString("name").ifBlank { null }, c.optString("avatar").ifBlank { null })
+    }.getOrDefault(Pair(null, null))
+
     fun clear(context: Context) {
         prefs(context).edit().clear().apply()
         cache = emptyMap()

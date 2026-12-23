@@ -6,8 +6,8 @@ import 'dart:async';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-
 import 'package:hushyor/core/guard/guard.dart';
+import 'package:hushyor/core/l10n/l10n.dart';
 import 'package:hushyor/core/theme/colors.dart';
 import 'package:hushyor/core/theme/spacing.dart';
 import 'package:hushyor/core/theme/typography.dart';
@@ -15,9 +15,12 @@ import 'package:hushyor/core/utils/formatters.dart';
 import 'package:hushyor/core/widgets/bento_card.dart';
 import 'package:hushyor/core/widgets/floating_nav_bar.dart';
 import 'package:hushyor/core/widgets/h_button.dart';
+import 'package:hushyor/core/widgets/h_sheet.dart';
 import 'package:hushyor/core/widgets/home_top_bar.dart';
 import 'package:hushyor/core/widgets/icon_badge.dart';
+import 'package:hushyor/core/widgets/pressable.dart';
 import 'package:hushyor/features/apps/presentation/apps_tab.dart';
+import 'package:hushyor/features/dashboard/presentation/dashboard_page.dart';
 import 'package:hushyor/features/dashboard/presentation/widgets/app_icon.dart';
 
 /// Bu telefon farzand qurilmasi sifatida ulanganmi. Bosh sahifa shunga
@@ -28,6 +31,8 @@ Future<void> refreshChildPhoneLinked() async {
   try {
     final s = await const Guard().status();
     childPhoneLinked.value = s.linked && !s.unlinked;
+    // Doimiy himoya xizmati to'xtatilgan bo'lsa, qayta ishga tushadi.
+    if (childPhoneLinked.value) await const Guard().startGuard();
   } on MissingPluginException {
     childPhoneLinked.value = false;
   } on PlatformException {
@@ -39,11 +44,13 @@ class MyUsagePage extends StatefulWidget {
   const MyUsagePage({
     required this.name,
     required this.onOpenSettings,
+    this.onOpenApps,
     super.key,
   });
 
   final String? name;
   final VoidCallback onOpenSettings;
+  final VoidCallback? onOpenApps;
 
   @override
   State<MyUsagePage> createState() => _MyUsagePageState();
@@ -56,6 +63,9 @@ class _MyUsagePageState extends State<MyUsagePage> with WidgetsBindingObserver {
   GuardStatus? _status;
   bool _failed = false;
   Timer? _timer;
+
+  /// "Hushyor himoyasini yoqing" oynasi shu ochilishda ko'rsatildimi.
+  bool _guardPrompted = false;
 
   @override
   void initState() {
@@ -74,7 +84,10 @@ class _MyUsagePageState extends State<MyUsagePage> with WidgetsBindingObserver {
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.resumed) unawaited(_load());
+    if (state == AppLifecycleState.resumed) {
+      _guardPrompted = false;
+      unawaited(_load());
+    }
   }
 
   Future<void> _load() async {
@@ -87,9 +100,32 @@ class _MyUsagePageState extends State<MyUsagePage> with WidgetsBindingObserver {
         _today = today;
         _failed = false;
       });
+      if (status.linked && !status.accessibility && !_guardPrompted) {
+        _guardPrompted = true;
+        unawaited(_promptGuard());
+      }
     } on PlatformException {
       if (mounted) setState(() => _failed = true);
     }
+  }
+
+  /// Himoya o'chiq: ilova ochilishi bilan "Yoqish" oynasi.
+  Future<void> _promptGuard() async {
+    final ok = await showHSheet(
+      context,
+      icon: CupertinoIcons.shield_lefthalf_fill,
+      tone: BadgeTone.orange,
+      title: 'Hushyor himoyasini yoqing'.tr,
+      text:
+          'Ota-onangiz qo‘ygan cheklovlar ishlashi uchun kerak. '
+                  '“Yoqish” → “Yuklab olingan ilovalar” → “Hushyor himoyasi” → '
+                  'yoqing. Tugma kulrang bo‘lsa: “Ilova sozlamalari” → ⋮ → '
+                  '“Cheklangan sozlamalarga ruxsat berish”.'
+              .tr,
+      actionLabel: 'Yoqish'.tr,
+      cancelLabel: 'Keyinroq'.tr,
+    );
+    if (ok) await _guard.openAccessibilitySettings();
   }
 
   Future<void> _syncNow() async {
@@ -101,29 +137,24 @@ class _MyUsagePageState extends State<MyUsagePage> with WidgetsBindingObserver {
     if (!mounted) return;
     ScaffoldMessenger.of(
       context,
-    ).showSnackBar(const SnackBar(content: Text('Ota-onaga yuborilmoqda…')));
+    ).showSnackBar(SnackBar(content: Text('Ota-onaga yuborilmoqda…'.tr)));
     await Future<void>.delayed(const Duration(seconds: 3));
     await _load();
   }
 
-  static String _duration(int seconds) {
-    if (seconds < 60) return '$seconds s';
-    return formatMinutes(seconds ~/ 60);
-  }
-
   static String _ago(DateTime? t) {
-    if (t == null) return 'hali yuborilmagan';
+    if (t == null) return 'hali yuborilmagan'.tr;
     final m = DateTime.now().difference(t).inMinutes;
-    if (m < 1) return 'hozir';
-    if (m < 60) return '$m daq oldin';
-    return '${m ~/ 60} soat oldin';
+    if (m < 1) return 'hozir'.tr;
+    if (m < 60) return trf('{0} daq oldin', [m]);
+    return trf('{0} soat oldin', [m ~/ 60]);
   }
 
   @override
   Widget build(BuildContext context) {
     final today = _today;
     final status = _status;
-    final first = widget.name?.split(' ').first;
+    final name = status?.childName ?? widget.name ?? 'Mening telefonim'.tr;
     return RefreshIndicator(
       onRefresh: _load,
       child: ListView(
@@ -143,12 +174,7 @@ class _MyUsagePageState extends State<MyUsagePage> with WidgetsBindingObserver {
             onBell: () {},
             onAvatar: widget.onOpenSettings,
           ),
-          const SizedBox(height: AppSpacing.lg),
-          Text(
-            first == null ? 'Bugun' : 'Salom, $first!',
-            style: AppTypography.h1.copyWith(fontWeight: FontWeight.w800),
-          ),
-          const SizedBox(height: AppSpacing.lg),
+          const SizedBox(height: AppSpacing.md),
           if (today == null && !_failed)
             const Padding(
               padding: EdgeInsets.all(AppSpacing.huge),
@@ -159,56 +185,54 @@ class _MyUsagePageState extends State<MyUsagePage> with WidgetsBindingObserver {
               onGrant: () => unawaited(_guard.openUsageAccessSettings()),
             )
           else ...[
-            _TotalCard(
-              total: _duration(today?.totalSeconds ?? 0),
-              apps: today?.apps.where((a) => a.seconds >= 60).length ?? 0,
+            if (status != null && !status.accessibility) ...[
+              _NeedAccessibility(
+                onOpen: () => unawaited(_guard.openAccessibilitySettings()),
+                onAppDetails: () => unawaited(_guard.openAppDetails()),
+              ),
+              const SizedBox(height: AppSpacing.md),
+            ],
+            if (status != null && !status.batteryUnrestricted) ...[
+              _NeedBackground(
+                onAllow: () async {
+                  await _guard.requestIgnoreBatteryOptimizations();
+                },
+                onAppDetails: () => unawaited(_guard.openAppDetails()),
+              ),
+              const SizedBox(height: AppSpacing.md),
+            ],
+            OwnPhoneOverview(
+              name: name,
+              avatar: status?.childAvatar,
+              today: today ?? const TodaySummary(totalSeconds: 0, apps: []),
+              lastSyncAt: status?.lastSyncAt,
+              onOpenApps: widget.onOpenApps,
             ),
             const SizedBox(height: AppSpacing.md),
             BentoCard(
               padding: const EdgeInsets.symmetric(
                 horizontal: AppSpacing.lg,
-                vertical: AppSpacing.md,
+                vertical: AppSpacing.sm,
               ),
               child: Row(
                 children: [
-                  const Icon(
+                  Icon(
                     CupertinoIcons.checkmark_shield_fill,
                     color: AppColors.green,
                   ),
                   const SizedBox(width: AppSpacing.md),
                   Expanded(
                     child: Text(
-                      'Ota-onaga yuborildi: ${_ago(status?.lastSyncAt)}',
+                      trf('Ota-onaga yuborildi: {0}', [
+                        _ago(status?.lastSyncAt),
+                      ]),
                       style: AppTypography.bodySmall,
                     ),
                   ),
-                  TextButton(
-                    onPressed: _syncNow,
-                    child: const Text('Yuborish'),
-                  ),
+                  TextButton(onPressed: _syncNow, child: Text('Yuborish'.tr)),
                 ],
               ),
             ),
-            if (status != null && !status.accessibility) ...[
-              const SizedBox(height: AppSpacing.md),
-              _NeedAccessibility(
-                onOpen: () => unawaited(_guard.openAccessibilitySettings()),
-                onAppDetails: () => unawaited(_guard.openAppDetails()),
-              ),
-            ],
-            const SectionLabel('Bugungi ilovalar'),
-            if (today == null || today.apps.isEmpty)
-              BentoCard(
-                child: Text(
-                  'Bugun hali ilova ishlatilmagan.',
-                  textAlign: TextAlign.center,
-                  style: AppTypography.bodySmall.copyWith(
-                    color: AppColors.slate,
-                  ),
-                ),
-              )
-            else
-              _AppsList(apps: today.apps, format: _duration),
           ],
         ],
       ),
@@ -216,124 +240,194 @@ class _MyUsagePageState extends State<MyUsagePage> with WidgetsBindingObserver {
   }
 }
 
-class _TotalCard extends StatelessWidget {
-  const _TotalCard({required this.total, required this.apps});
-
-  final String total;
-  final int apps;
+/// Farzand telefonidagi "Ilovalar" bo'limi: shu telefondagi barcha ilovalar,
+/// bugungi vaqti va ota-ona qo'ygan holati (faqat ko'rish uchun).
+class MyAppsTab extends StatefulWidget {
+  const MyAppsTab({super.key});
 
   @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.all(AppSpacing.xl),
-      decoration: const BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [AppColors.brandBlue, AppColors.brandBlueDeep],
-        ),
-        borderRadius: BentoCard.radius,
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            'Bugungi ekran vaqti',
-            style: AppTypography.bodySmall.copyWith(
-              color: AppColors.white.withValues(alpha: 0.85),
-            ),
-          ),
-          const SizedBox(height: AppSpacing.xs),
-          FittedBox(
-            fit: BoxFit.scaleDown,
-            alignment: Alignment.centerLeft,
-            child: Text(
-              total,
-              style: AppTypography.display.copyWith(color: AppColors.white),
-            ),
-          ),
-          const SizedBox(height: AppSpacing.xs),
-          Text(
-            '$apps ta ilova ishlatildi',
-            style: AppTypography.caption.copyWith(
-              color: AppColors.white.withValues(alpha: 0.85),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
+  State<MyAppsTab> createState() => _MyAppsTabState();
 }
 
-class _AppsList extends StatelessWidget {
-  const _AppsList({required this.apps, required this.format});
+enum _Filter { all, allowed, blocked }
 
-  final List<TodayApp> apps;
-  final String Function(int seconds) format;
+class _MyAppsTabState extends State<MyAppsTab> with WidgetsBindingObserver {
+  static const _guard = Guard();
+
+  TodaySummary? _today;
+  bool _failed = false;
+  _Filter _filter = _Filter.all;
+  String _query = '';
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    unawaited(_load());
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) unawaited(_load());
+  }
+
+  Future<void> _load() async {
+    try {
+      final today = await _guard.todaySummary(all: true);
+      if (mounted) {
+        setState(() {
+          _today = today;
+          _failed = false;
+        });
+      }
+    } on PlatformException {
+      if (mounted) setState(() => _failed = true);
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
-    final max = apps.first.seconds == 0 ? 1 : apps.first.seconds;
-    return BentoCard(
-      padding: const EdgeInsets.symmetric(vertical: AppSpacing.sm),
-      child: Column(
+    final today = _today;
+    final apps = [
+      for (final a in today?.apps ?? const <TodayApp>[]) appRuleFromToday(a),
+    ];
+    final blocked = apps.where((a) => a.blocked).length;
+    final q = _query.trim().toLowerCase();
+    final shown = [
+      for (final a in apps)
+        if ((_filter == _Filter.all ||
+                (_filter == _Filter.blocked) == a.blocked) &&
+            (q.isEmpty || a.name.toLowerCase().contains(q)))
+          a,
+    ];
+    return RefreshIndicator(
+      onRefresh: _load,
+      child: ListView(
+        physics: const AlwaysScrollableScrollPhysics(
+          parent: BouncingScrollPhysics(),
+        ),
+        padding: EdgeInsets.fromLTRB(
+          AppSpacing.lg,
+          MediaQuery.viewPaddingOf(context).top + AppSpacing.lg,
+          AppSpacing.lg,
+          FloatingNavBar.clearance(context),
+        ),
         children: [
-          for (final (i, a) in apps.take(30).indexed) ...[
-            if (i > 0)
-              const Divider(height: 1, indent: 70, color: AppColors.hairline),
-            Padding(
-              padding: const EdgeInsets.symmetric(
-                horizontal: AppSpacing.lg,
-                vertical: AppSpacing.md,
-              ),
-              child: Row(
-                children: [
-                  AppIcon(name: a.label, iconBase64: a.iconBase64, size: 40),
-                  const SizedBox(width: AppSpacing.md),
+          Text(
+            'Ilovalar'.tr,
+            style: AppTypography.h1.copyWith(fontWeight: FontWeight.w800),
+          ),
+          const SizedBox(height: AppSpacing.xs),
+          Text(
+            'Telefoningizdagi barcha ilovalar va ota-onangiz qo‘ygan holat'.tr,
+            style: AppTypography.bodySmall.copyWith(color: AppColors.slate),
+          ),
+          const SizedBox(height: AppSpacing.lg),
+          if (today == null && !_failed)
+            const Padding(
+              padding: EdgeInsets.all(AppSpacing.huge),
+              child: CupertinoActivityIndicator(radius: 14),
+            )
+          else if (today != null && !today.usageAccess)
+            _NeedPermission(
+              onGrant: () => unawaited(_guard.openUsageAccessSettings()),
+            )
+          else ...[
+            Row(
+              children: [
+                for (final (i, (f, label)) in [
+                  (_Filter.all, trf('Barchasi ({0})', [apps.length])),
+                  (
+                    _Filter.allowed,
+                    trf('Ruxsat ({0})', [apps.length - blocked]),
+                  ),
+                  (_Filter.blocked, trf('Bloklangan ({0})', [blocked])),
+                ].indexed) ...[
+                  if (i > 0) const SizedBox(width: AppSpacing.sm),
                   Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Row(
-                          children: [
-                            Expanded(
-                              child: Text(
-                                a.label,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: AppTypography.body.copyWith(
-                                  fontWeight: FontWeight.w600,
-                                ),
-                              ),
-                            ),
-                            const SizedBox(width: AppSpacing.sm),
-                            Text(
-                              format(a.seconds),
-                              style: AppTypography.bodySmall.copyWith(
-                                fontWeight: FontWeight.w600,
-                              ),
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 6),
-                        ProgressLine(value: a.seconds / max, height: 6),
-                        if (a.launches > 0) ...[
-                          const SizedBox(height: 4),
-                          Text(
-                            '${a.launches} marta ochildi',
-                            style: AppTypography.caption.copyWith(
-                              color: AppColors.slate,
-                            ),
-                          ),
-                        ],
-                      ],
+                    flex: i == 2 ? 13 : 10,
+                    child: _FilterChip(
+                      label: label,
+                      selected: _filter == f,
+                      onTap: () => setState(() => _filter = f),
                     ),
                   ),
                 ],
+              ],
+            ),
+            const SizedBox(height: AppSpacing.md),
+            CupertinoSearchTextField(
+              placeholder: 'Ilova qidirish'.tr,
+              backgroundColor: AppColors.white,
+              borderRadius: BorderRadius.circular(16),
+              padding: const EdgeInsets.symmetric(
+                horizontal: AppSpacing.sm,
+                vertical: 12,
               ),
+              onChanged: (v) => setState(() => _query = v),
+            ),
+            const SizedBox(height: AppSpacing.md),
+            AppsListCard(
+              title: 'Barcha ilovalar'.tr,
+              apps: shown,
+              mode: AppRowMode.view,
+              collapsedCount: null,
+              emptyText: apps.isEmpty
+                  ? 'Ilovalar topilmadi'.tr
+                  : 'Hech narsa topilmadi'.tr,
             ),
           ],
         ],
+      ),
+    );
+  }
+}
+
+class _FilterChip extends StatelessWidget {
+  const _FilterChip({
+    required this.label,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Pressable(
+      onTap: onTap,
+      selected: selected,
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 200),
+        height: 40,
+        padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm),
+        alignment: Alignment.center,
+        decoration: BoxDecoration(
+          color: selected ? AppColors.brandBlue : AppColors.white,
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(
+            color: selected ? AppColors.brandBlue : AppColors.hairline,
+          ),
+        ),
+        child: FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Text(
+            label,
+            style: AppTypography.caption.copyWith(
+              fontSize: 13,
+              color: selected ? AppColors.onBrand : AppColors.ink,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+        ),
       ),
     );
   }
@@ -354,20 +448,80 @@ class _NeedPermission extends StatelessWidget {
             child: IconBadge(icon: CupertinoIcons.chart_bar_alt_fill, size: 64),
           ),
           const SizedBox(height: AppSpacing.lg),
-          const Text(
-            'Foydalanish ma’lumotlariga ruxsat bering',
+          Text(
+            'Foydalanish ma’lumotlariga ruxsat bering'.tr,
             textAlign: TextAlign.center,
             style: AppTypography.h3,
           ),
           const SizedBox(height: AppSpacing.sm),
           Text(
             'Ruxsat berilgach, bugun qaysi ilovada qancha vaqt o‘tkazganingiz '
-            'shu yerda ko‘rinadi. Xabar va suratlaringiz o‘qilmaydi.',
+                    'shu yerda ko‘rinadi. Xabar va suratlaringiz o‘qilmaydi.'
+                .tr,
             textAlign: TextAlign.center,
             style: AppTypography.bodySmall.copyWith(color: AppColors.slate),
           ),
           const SizedBox(height: AppSpacing.lg),
-          HButton(label: 'Ruxsat berish', onPressed: onGrant),
+          HButton(label: 'Ruxsat berish'.tr, onPressed: onGrant),
+        ],
+      ),
+    );
+  }
+}
+
+/// Ilova yopilganda ham ota-onaga yuborilishi uchun batareya cheklovi
+/// olib tashlanishi kerak (ayniqsa Xiaomi, Samsung telefonlarida).
+class _NeedBackground extends StatelessWidget {
+  const _NeedBackground({required this.onAllow, required this.onAppDetails});
+
+  final VoidCallback onAllow;
+  final VoidCallback onAppDetails;
+
+  @override
+  Widget build(BuildContext context) {
+    TextStyle step() =>
+        AppTypography.bodySmall.copyWith(color: AppColors.slate);
+    return BentoCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              const IconBadge(
+                icon: CupertinoIcons.battery_25_percent,
+                tone: BadgeTone.orange,
+              ),
+              const SizedBox(width: AppSpacing.lg),
+              Expanded(
+                child: Text(
+                  'Ilova yopilganda ham ishlashi uchun'.tr,
+                  style: AppTypography.h3,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: AppSpacing.md),
+          Text(
+            '1. “Ruxsat berish”ni bosing va batareya cheklovini olib '
+                    'tashlang.'
+                .tr,
+            style: step(),
+          ),
+          const SizedBox(height: AppSpacing.xs),
+          Text(
+            '2. Xiaomi’da: “Ilova sozlamalari” → “Avtomatik ishga tushish”ni '
+                    'yoqing, “Batareya tejash” → “Cheklovsiz”ni tanlang.'
+                .tr,
+            style: step(),
+          ),
+          const SizedBox(height: AppSpacing.lg),
+          HButton(label: 'Ruxsat berish'.tr, onPressed: onAllow),
+          const SizedBox(height: AppSpacing.sm),
+          HButton(
+            label: 'Ilova sozlamalari'.tr,
+            variant: HButtonVariant.secondary,
+            onPressed: onAppDetails,
+          ),
         ],
       ),
     );
@@ -389,16 +543,16 @@ class _NeedAccessibility extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          const Row(
+          Row(
             children: [
-              IconBadge(
+              const IconBadge(
                 icon: CupertinoIcons.shield_lefthalf_fill,
                 tone: BadgeTone.orange,
               ),
-              SizedBox(width: AppSpacing.lg),
+              const SizedBox(width: AppSpacing.lg),
               Expanded(
                 child: Text(
-                  'Bloklash ishlashi uchun himoyani yoqing',
+                  'Bloklash ishlashi uchun himoyani yoqing'.tr,
                   style: AppTypography.h3,
                 ),
               ),
@@ -407,24 +561,387 @@ class _NeedAccessibility extends StatelessWidget {
           const SizedBox(height: AppSpacing.md),
           Text(
             '1. “Yoqish”ni bosing → “Yuklab olingan ilovalar” → '
-            '“Hushyor himoyasi” → yoqing.',
+                    '“Hushyor himoyasi” → yoqing.'
+                .tr,
             style: step(),
           ),
           const SizedBox(height: AppSpacing.xs),
           Text(
             '2. Tugma kulrang bo‘lsa yoki “Cheklangan sozlama” chiqsa: '
-            '“Ilova sozlamalari” → yuqoridagi ⋮ → “Cheklangan sozlamalarga '
-            'ruxsat berish”, keyin 1-qadamni qaytaring.',
+                    '“Ilova sozlamalari” → yuqoridagi ⋮ → “Cheklangan '
+                    'sozlamalarga ruxsat berish”, keyin 1-qadamni qaytaring.'
+                .tr,
             style: step(),
           ),
           const SizedBox(height: AppSpacing.lg),
-          HButton(label: 'Yoqish', onPressed: onOpen),
+          HButton(label: 'Yoqish'.tr, onPressed: onOpen),
           const SizedBox(height: AppSpacing.sm),
           HButton(
-            label: 'Ilova sozlamalari',
+            label: 'Ilova sozlamalari'.tr,
             variant: HButtonVariant.secondary,
             onPressed: onAppDetails,
           ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Ota-ona telefonining "Ilovalar" bo'limi: telefon egasining o'z ilovalari
+/// va bugun ularda o'tkazgan vaqti. Holat (ruxsat/blok) va filtrlar yo'q.
+class OwnAppsTab extends StatefulWidget {
+  const OwnAppsTab({this.refreshKey = 0, super.key});
+
+  /// O'zgarsa ro'yxat qayta yuklanadi (bo'limga qayta kirilganda).
+  final int refreshKey;
+
+  @override
+  State<OwnAppsTab> createState() => _OwnAppsTabState();
+}
+
+class _OwnAppsTabState extends State<OwnAppsTab> with WidgetsBindingObserver {
+  static const _guard = Guard();
+
+  TodaySummary? _today;
+  bool _failed = false;
+  String _query = '';
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    unawaited(_load());
+  }
+
+  @override
+  void didUpdateWidget(OwnAppsTab old) {
+    super.didUpdateWidget(old);
+    if (old.refreshKey != widget.refreshKey) unawaited(_load());
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) unawaited(_load());
+  }
+
+  Future<void> _load() async {
+    try {
+      final today = await _guard.todaySummary(all: true);
+      if (mounted) {
+        setState(() {
+          _today = today;
+          _failed = false;
+        });
+      }
+    } on PlatformException {
+      if (mounted) setState(() => _failed = true);
+    } on MissingPluginException {
+      if (mounted) setState(() => _failed = true);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final today = _today;
+    final apps = [...?today?.apps]
+      ..sort((a, b) => b.seconds.compareTo(a.seconds));
+    final q = _query.trim().toLowerCase();
+    final shown = [
+      for (final a in apps)
+        if (q.isEmpty || a.label.toLowerCase().contains(q)) a,
+    ];
+    final used = apps.where((a) => a.seconds >= 60).length;
+    return RefreshIndicator(
+      onRefresh: _load,
+      color: AppColors.brandBlue,
+      backgroundColor: AppColors.white,
+      child: ListView(
+        physics: const AlwaysScrollableScrollPhysics(
+          parent: BouncingScrollPhysics(),
+        ),
+        padding: EdgeInsets.fromLTRB(
+          AppSpacing.lg,
+          MediaQuery.viewPaddingOf(context).top + AppSpacing.lg,
+          AppSpacing.lg,
+          FloatingNavBar.clearance(context),
+        ),
+        children: [
+          Text(
+            'Ilovalar'.tr,
+            style: AppTypography.h1.copyWith(fontWeight: FontWeight.w800),
+          ),
+          const SizedBox(height: AppSpacing.xs),
+          Text(
+            'Telefoningizdagi ilovalar va bugun ularda o‘tkazgan vaqtingiz'.tr,
+            style: AppTypography.bodySmall.copyWith(color: AppColors.slate),
+          ),
+          const SizedBox(height: AppSpacing.lg),
+          if (today == null && !_failed)
+            const Padding(
+              padding: EdgeInsets.all(AppSpacing.huge),
+              child: CupertinoActivityIndicator(radius: 14),
+            )
+          else if (today == null)
+            Text(
+              'Ilovalar ro‘yxati yuklanmadi'.tr,
+              textAlign: TextAlign.center,
+              style: AppTypography.bodySmall.copyWith(color: AppColors.muted),
+            )
+          else if (!today.usageAccess)
+            _NeedPermission(
+              onGrant: () => unawaited(_guard.openUsageAccessSettings()),
+            )
+          else ...[
+            _OwnTodayCard(today: today, usedApps: used),
+            const SizedBox(height: AppSpacing.md),
+            CupertinoSearchTextField(
+              placeholder: 'Ilova qidirish'.tr,
+              backgroundColor: AppColors.white,
+              style: AppTypography.bodySmall,
+              borderRadius: BorderRadius.circular(16),
+              padding: const EdgeInsets.symmetric(
+                horizontal: AppSpacing.sm,
+                vertical: 12,
+              ),
+              onChanged: (v) => setState(() => _query = v),
+            ),
+            const SizedBox(height: AppSpacing.md),
+            BentoCard(
+              padding: const EdgeInsets.fromLTRB(
+                AppSpacing.lg,
+                AppSpacing.md,
+                AppSpacing.lg,
+                AppSpacing.sm,
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Text(
+                    trf('Barcha ilovalar · {0}', [apps.length]),
+                    style: AppTypography.h3.copyWith(fontSize: 17),
+                  ),
+                  const SizedBox(height: AppSpacing.xs),
+                  if (shown.isEmpty)
+                    Padding(
+                      padding: const EdgeInsets.symmetric(
+                        vertical: AppSpacing.lg,
+                      ),
+                      child: Text(
+                        apps.isEmpty
+                            ? 'Ilovalar topilmadi'.tr
+                            : 'Hech narsa topilmadi'.tr,
+                        textAlign: TextAlign.center,
+                        style: AppTypography.bodySmall.copyWith(
+                          color: AppColors.muted,
+                        ),
+                      ),
+                    )
+                  else
+                    for (final (i, a) in shown.indexed) ...[
+                      if (i > 0) Divider(height: 1, color: AppColors.hairline),
+                      _OwnAppRow(
+                        app: a,
+                        total: today.totalSeconds,
+                        max: apps.first.seconds,
+                      ),
+                    ],
+                ],
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+/// Bugungi umumiy vaqt, kechagiga nisbatan o'zgarish va qisqa ko'rsatkichlar.
+class _OwnTodayCard extends StatelessWidget {
+  const _OwnTodayCard({required this.today, required this.usedApps});
+
+  final TodaySummary today;
+  final int usedApps;
+
+  @override
+  Widget build(BuildContext context) {
+    final change = today.changePercent;
+    final less = (change ?? 0) <= 0;
+    final fg = less ? AppColors.mintText : AppColors.chartVideo;
+    return BentoCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              const IconBadge(icon: CupertinoIcons.time_solid, size: 34),
+              const SizedBox(width: AppSpacing.sm),
+              Expanded(
+                child: Text(
+                  'Bugungi ekran vaqti'.tr,
+                  style: AppTypography.bodySmall.copyWith(
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
+              if (change != null)
+                Flexible(
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 9,
+                      vertical: 4,
+                    ),
+                    decoration: BoxDecoration(
+                      color: less ? AppColors.greenSoft : AppColors.warnSoft,
+                      borderRadius: BorderRadius.circular(20),
+                    ),
+                    child: Text(
+                      trf('{0}{1}% kechagidan', [
+                        if (less) '−' else '+',
+                        change.abs(),
+                      ]),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: AppTypography.caption.copyWith(
+                        fontSize: 11.5,
+                        color: fg,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
+                ),
+            ],
+          ),
+          const SizedBox(height: AppSpacing.md),
+          Text(
+            formatMinutes(today.totalSeconds ~/ 60),
+            style: AppTypography.display.copyWith(fontSize: 40, height: 1.1),
+          ),
+          const SizedBox(height: AppSpacing.md),
+          Row(
+            children: [
+              for (final (i, (icon, value, label)) in [
+                (
+                  CupertinoIcons.square_grid_2x2_fill,
+                  '$usedApps',
+                  'Ishlatilgan ilovalar'.tr,
+                ),
+                (
+                  CupertinoIcons.hand_point_right_fill,
+                  '${today.launches}',
+                  'Ochilgan'.tr,
+                ),
+              ].indexed) ...[
+                if (i > 0) const SizedBox(width: AppSpacing.sm),
+                Expanded(
+                  child: Container(
+                    padding: const EdgeInsets.all(AppSpacing.sm + 2),
+                    decoration: BoxDecoration(
+                      color: AppColors.mist,
+                      borderRadius: BorderRadius.circular(16),
+                    ),
+                    child: Row(
+                      children: [
+                        Icon(icon, size: 18, color: AppColors.brandBlue),
+                        const SizedBox(width: AppSpacing.sm),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                value,
+                                style: AppTypography.h3.copyWith(fontSize: 17),
+                              ),
+                              Text(
+                                label,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: AppTypography.caption.copyWith(
+                                  fontSize: 12,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ],
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _OwnAppRow extends StatelessWidget {
+  const _OwnAppRow({required this.app, required this.total, required this.max});
+
+  final TodayApp app;
+  final int total;
+  final int max;
+
+  @override
+  Widget build(BuildContext context) {
+    final minutes = app.seconds ~/ 60;
+    final share = total == 0 ? 0 : (app.seconds * 100 / total).round();
+    final usedText = minutes == 0
+        ? 'Bugun ochilmagan'.tr
+        : app.launches > 0
+        ? '${formatMinutesLong(minutes)} · '
+              '${trf('{0} marta', [app.launches])}'
+        : formatMinutesLong(minutes);
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 10),
+      child: Row(
+        children: [
+          AppIcon(name: app.label, iconBase64: app.iconBase64),
+          const SizedBox(width: AppSpacing.md),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(
+                  app.label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: AppTypography.bodySmall.copyWith(
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                Text(
+                  usedText,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: AppTypography.caption.copyWith(fontSize: 12),
+                ),
+                if (minutes > 0) ...[
+                  const SizedBox(height: 6),
+                  ProgressLine(
+                    value: max == 0 ? 0 : app.seconds / max,
+                    height: 5,
+                  ),
+                ],
+              ],
+            ),
+          ),
+          if (minutes > 0) ...[
+            const SizedBox(width: AppSpacing.md),
+            Text(
+              '$share%',
+              style: AppTypography.bodySmall.copyWith(
+                color: AppColors.brandBlue,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+          ],
         ],
       ),
     );

@@ -6,6 +6,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import 'package:hushyor/core/l10n/l10n.dart';
 import 'package:hushyor/core/theme/colors.dart';
 import 'package:hushyor/core/theme/typography.dart';
 import 'package:hushyor/core/utils/formatters.dart';
@@ -56,9 +57,11 @@ class _UsageChartState extends State<UsageChart> {
     final busiest = hours.firstWhere((h) => h.total == peak);
 
     return Semantics(
-      label:
-          'Soatlar bo‘yicha grafik. Eng faol vaqt '
-          '${busiest.hour}:00, ${formatMinutes(peak)}',
+      label: trf(
+        'Soatlar bo‘yicha grafik. Eng faol vaqt '
+        '{0}:00, {1}',
+        [busiest.hour, formatMinutes(peak)],
+      ),
       child: LayoutBuilder(
         builder: (context, box) => GestureDetector(
           behavior: HitTestBehavior.opaque,
@@ -118,7 +121,7 @@ class _ChartPainter extends CustomPainter {
     String s,
     Offset at, {
     double anchor = 0,
-    Color color = AppColors.muted,
+    Color? color,
     FontWeight weight = FontWeight.w400,
     double size = 11,
   }) {
@@ -128,7 +131,7 @@ class _ChartPainter extends CustomPainter {
         style: AppTypography.caption.copyWith(
           fontSize: size,
           height: 1.2,
-          color: color,
+          color: color ?? AppColors.muted,
           fontWeight: weight,
           fontFeatures: const [FontFeature.tabularFigures()],
         ),
@@ -151,10 +154,10 @@ class _ChartPainter extends CustomPainter {
         Offset(axis, y),
         Offset(size.width, y),
         Paint()
-          ..color = k == 0 ? const Color(0xFFD3D8E8) : AppColors.hairline
+          ..color = k == 0 ? AppColors.divider : AppColors.hairline
           ..strokeWidth = 1,
       );
-      _text(canvas, k == 0 ? '0' : '$k daq', Offset(0, y));
+      _text(canvas, k == 0 ? '0' : trf('{0} daq', [k]), Offset(0, y));
     }
 
     for (final (i, h) in hours.indexed) {

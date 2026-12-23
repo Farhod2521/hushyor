@@ -12,7 +12,7 @@ abstract final class AppTypography {
   static const String fontFamilyText = 'Inter';
 
   /// `display` 56/60 — katta raqamlar ("2 s 15 daq").
-  static const TextStyle display = TextStyle(
+  static TextStyle get display => TextStyle(
     fontFamily: fontFamilyDisplay,
     letterSpacing: -1.8,
     fontSize: 56,
@@ -22,7 +22,7 @@ abstract final class AppTypography {
   );
 
   /// `h1` 32/38.
-  static const TextStyle h1 = TextStyle(
+  static TextStyle get h1 => TextStyle(
     fontFamily: fontFamilyDisplay,
     letterSpacing: -0.9,
     fontSize: 32,
@@ -32,7 +32,7 @@ abstract final class AppTypography {
   );
 
   /// `h2` 26/32.
-  static const TextStyle h2 = TextStyle(
+  static TextStyle get h2 => TextStyle(
     fontFamily: fontFamilyDisplay,
     letterSpacing: -0.6,
     fontSize: 26,
@@ -42,7 +42,7 @@ abstract final class AppTypography {
   );
 
   /// `h3` 20/26.
-  static const TextStyle h3 = TextStyle(
+  static TextStyle get h3 => TextStyle(
     fontFamily: fontFamilyDisplay,
     letterSpacing: -0.3,
     fontSize: 20,
@@ -52,7 +52,7 @@ abstract final class AppTypography {
   );
 
   /// `body` 17/24 — asosiy matn.
-  static const TextStyle body = TextStyle(
+  static TextStyle get body => TextStyle(
     fontFamily: fontFamilyText,
     letterSpacing: -0.2,
     fontSize: 17,
@@ -62,7 +62,7 @@ abstract final class AppTypography {
   );
 
   /// `bodySmall` 15/22 — minimal matn o'lchami 15.
-  static const TextStyle bodySmall = TextStyle(
+  static TextStyle get bodySmall => TextStyle(
     fontFamily: fontFamilyText,
     letterSpacing: -0.1,
     fontSize: 15,
@@ -72,7 +72,7 @@ abstract final class AppTypography {
   );
 
   /// `caption` 13/18.
-  static const TextStyle caption = TextStyle(
+  static TextStyle get caption => TextStyle(
     fontFamily: fontFamilyText,
     letterSpacing: 0,
     fontSize: 13,

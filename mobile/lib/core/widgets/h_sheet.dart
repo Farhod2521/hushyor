@@ -1,6 +1,7 @@
 // HSheet — iOS uslubidagi pastki varaq: tutqich, belgi, sarlavha, amallar.
 import 'package:flutter/material.dart';
 
+import 'package:hushyor/core/l10n/l10n.dart';
 import 'package:hushyor/core/theme/colors.dart';
 import 'package:hushyor/core/theme/spacing.dart';
 import 'package:hushyor/core/theme/typography.dart';
@@ -88,13 +89,12 @@ Future<void> showSoonSheet(
   required String title,
   required String text,
   BadgeTone tone = BadgeTone.blue,
-}) =>
-    showHSheet(
-      context,
-      icon: icon,
-      tone: tone,
-      title: title,
-      text: '$text\nBu bo‘lim tez kunda ochiladi.',
-      actionLabel: 'Tushunarli',
-      actionVariant: HButtonVariant.secondary,
-    );
+}) => showHSheet(
+  context,
+  icon: icon,
+  tone: tone,
+  title: title,
+  text: trf('{0}\nBu bo‘lim tez kunda ochiladi.', [text]),
+  actionLabel: 'Tushunarli'.tr,
+  actionVariant: HButtonVariant.secondary,
+);

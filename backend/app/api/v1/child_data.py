@@ -16,6 +16,7 @@ from app.db.session import get_session
 from app.models.app_rule import AppRule
 from app.models.device import Device
 from app.models.installed_app import InstalledApp
+from app.models.site_visit import SiteVisit
 from app.models.usage_daily import UsageDaily, UsageHourly
 from app.services.app_catalog import categorize
 
@@ -88,6 +89,10 @@ class TopAppOut(BaseModel):
     label: str
     category: str
     seconds: int
+    launches: int = 0
+    # Ota-ona qo'ygan qoida: "blocked" | "limited" | None (ruxsat).
+    rule_mode: str | None = None
+    rule_limit_minutes: int | None = None
     icon_base64: str | None
 
 
@@ -95,6 +100,12 @@ class DeviceStateOut(BaseModel):
     last_seen_at: str | None
     battery_level: int | None
     usage_permission: bool
+    # "Hushyor himoyasi" (maxsus imkoniyatlar): bloklash va saytlar uchun.
+    accessibility: bool = False
+    battery_unrestricted: bool = False
+    manufacturer: str | None = None
+    model: str | None = None
+    os_version: int | None = None
 
 
 class DashboardOut(BaseModel):
@@ -102,6 +113,9 @@ class DashboardOut(BaseModel):
     screen_time_seconds: int
     limit_minutes: int | None
     change_percent: int | None
+    # Bugun ilovalar necha marta ochilgani va birinchi ishlatilgan soat.
+    launches: int = 0
+    first_use_hour: int | None = None
     hours: list[HourOut]
     top_apps: list[TopAppOut]
     new_alerts: int
@@ -141,17 +155,35 @@ async def dashboard(
     change = round((total - total_y) / total_y * 100) if total_y >= 300 else None
 
     top = sorted(daily.items(), key=lambda kv: kv[1][0], reverse=True)[:5]
+    rules = {
+        r.package_name: r
+        for r in await session.scalars(
+            select(AppRule).where(
+                AppRule.child_id == child.id,
+                AppRule.package_name.in_([pkg for pkg, _ in top]),
+            )
+        )
+    }
+
+    def rule_mode(pkg: str) -> str | None:
+        r = rules.get(pkg)
+        return r.mode if r and r.mode != "allowed" else None
+
     top_apps = [
         TopAppOut(
             package_name=pkg,
             label=meta[pkg].label if pkg in meta else pkg.rsplit(".", 1)[-1],
             category=category(pkg),
             seconds=sec,
+            launches=launches,
+            rule_mode=rule_mode(pkg),
+            rule_limit_minutes=rules[pkg].daily_limit_minutes if rule_mode(pkg) else None,
             icon_base64=meta[pkg].icon_base64 if pkg in meta else None,
         )
-        for pkg, (sec, _) in top
+        for pkg, (sec, launches) in top
         if sec >= 60
     ]
+    used_hours = [h.hour for h in hours if h.social + h.games + h.video + h.education + h.other]
 
     device_state = None
     if device_ids:
@@ -166,6 +198,11 @@ async def dashboard(
             last_seen_at=latest.last_seen_at.isoformat() if latest.last_seen_at else None,
             battery_level=latest.battery_level,
             usage_permission=bool(latest.protection.get("usage")),
+            accessibility=bool(latest.protection.get("accessibility")),
+            battery_unrestricted=bool(latest.protection.get("battery_unrestricted")),
+            manufacturer=latest.manufacturer,
+            model=latest.model,
+            os_version=latest.os_version,
         )
 
     return DashboardOut(
@@ -173,6 +210,8 @@ async def dashboard(
         screen_time_seconds=total,
         limit_minutes=None,
         change_percent=change,
+        launches=sum(n for _, n in daily.values()),
+        first_use_hour=used_hours[0] if used_hours else None,
         hours=hours,
         top_apps=top_apps,
         new_alerts=0,
@@ -230,6 +269,62 @@ async def list_apps(child: ChildDep, session: SESSION) -> ChildAppsOut:
     ]
     apps.sort(key=lambda a: (-a.seconds_today, a.label.lower()))
     return ChildAppsOut(apps=apps, blocked_attempts=0)
+
+
+class SiteOut(BaseModel):
+    domain: str
+    visits: int
+    seconds: int
+    browser: str | None = None
+    browser_label: str | None = None
+    last_at: datetime | None = None
+
+
+class ChildSitesOut(BaseModel):
+    day: date
+    sites: list[SiteOut]
+
+
+@router.get("/{child_id}/sites", response_model=ChildSitesOut)
+async def list_sites(
+    child: ChildDep,
+    session: SESSION,
+    day: Annotated[date | None, Query()] = None,
+) -> ChildSitesOut:
+    """Farzand shu kuni ochgan saytlar (barcha qurilmalari bo'yicha)."""
+    the_day = day or today_local()
+    device_ids = await _device_ids(session, child.id)
+    if not device_ids:
+        return ChildSitesOut(day=the_day, sites=[])
+    rows = await session.scalars(
+        select(SiteVisit).where(
+            SiteVisit.device_id.in_(device_ids), SiteVisit.day == the_day
+        )
+    )
+    meta = await _apps_meta(session, device_ids)
+    merged: dict[str, SiteOut] = {}
+    for r in rows:
+        cur = merged.get(r.domain)
+        if cur is None:
+            label = meta[r.browser].label if r.browser in meta else None
+            merged[r.domain] = SiteOut(
+                domain=r.domain,
+                visits=r.visits,
+                seconds=r.seconds,
+                browser=r.browser,
+                browser_label=label,
+                last_at=r.last_at,
+            )
+        else:
+            cur.visits += r.visits
+            cur.seconds += r.seconds
+            if r.last_at and (cur.last_at is None or r.last_at > cur.last_at):
+                cur.last_at = r.last_at
+    sites = sorted(
+        merged.values(),
+        key=lambda s: (-(s.last_at.timestamp() if s.last_at else 0), s.domain),
+    )
+    return ChildSitesOut(day=the_day, sites=sites)
 
 
 class RuleIn(BaseModel):

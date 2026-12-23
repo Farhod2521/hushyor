@@ -38,6 +38,7 @@ class GuardAccessibilityService : AccessibilityService() {
     private var foreground: String? = null
     private var lastBlock = 0L
     private var ignored: Set<String> = emptySet()
+    private var lastSiteRead = 0L
 
     override fun onServiceConnected() {
         super.onServiceConnected()
@@ -58,11 +59,37 @@ class GuardAccessibilityService : AccessibilityService() {
     override fun onInterrupt() = Unit
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
-        if (event?.eventType != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) return
+        event ?: return
         val pkg = event.packageName?.toString() ?: return
-        if (pkg in ignored) return
-        foreground = pkg
-        io?.execute { check(pkg) }
+        when (event.eventType) {
+            AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED -> {
+                if (pkg in ignored) return
+                if (foreground != pkg && !SiteTracker.isBrowser(pkg)) {
+                    io?.execute { SiteTracker.leave(this) }
+                }
+                foreground = pkg
+                io?.execute { check(pkg) }
+                readSite(pkg)
+            }
+            AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED -> {
+                // Brauzerda sahifa almashganda; tez-tez keladi — sekundiga 1 marta.
+                if (!SiteTracker.isBrowser(pkg) || pkg != foreground) return
+                val now = System.currentTimeMillis()
+                if (now - lastSiteRead < SITE_READ_MS) return
+                lastSiteRead = now
+                readSite(pkg)
+            }
+        }
+    }
+
+    /** Brauzer manzil qatoridan sayt nomi (faqat domen). */
+    private fun readSite(pkg: String) {
+        if (!SiteTracker.isBrowser(pkg)) return
+        val domain = runCatching { SiteTracker.readDomain(pkg, rootInActiveWindow) }
+            .getOrNull() ?: return
+        io?.execute {
+            if (Credentials(this).isLinked) SiteTracker.observe(this, domain, pkg)
+        }
     }
 
     /** Fon oqimida: shu ilovani hozir bloklash kerakmi. */
@@ -92,8 +119,15 @@ class GuardAccessibilityService : AccessibilityService() {
         if (base != null && token != null && !creds.unlinked) {
             runCatching { PolicyStore.sync(this, DeviceApi(base, token)) }
                 .onFailure { if (it is DeviceApi.Unauthorized) creds.unlinked = true }
+            // Zaxira: doimiy xizmat to'xtatilgan bo'lsa, shu yerdan ham
+            // ota-onaga yuboriladi va xizmat qayta ishga tushiriladi.
+            if (System.currentTimeMillis() - creds.lastSyncAt > BACKUP_SYNC_MS) {
+                runCatching { SyncWorker.runSync(this, full = false) }
+                GuardSyncService.start(this)
+            }
         }
         foreground?.let { check(it) }
+        SiteTracker.tick(this, foreground)
     }
 
     private fun block(pkg: String, reason: Reason) {
@@ -219,6 +253,8 @@ class GuardAccessibilityService : AccessibilityService() {
 
     companion object {
         private const val POLL_SECONDS = 30L
+        private const val BACKUP_SYNC_MS = 2 * 60_000L
+        private const val SITE_READ_MS = 1_000L
 
         /** Foydalanuvchi bu xizmatni Maxsus imkoniyatlarda yoqqanmi. */
         fun isEnabled(context: Context): Boolean {

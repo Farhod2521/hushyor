@@ -44,7 +44,7 @@ class EmptyState extends StatelessWidget {
                   horizontal: AppSpacing.md,
                   vertical: 6,
                 ),
-                decoration: const BoxDecoration(
+                decoration: BoxDecoration(
                   color: AppColors.periwinkle,
                   borderRadius: AppRadii.pill,
                 ),

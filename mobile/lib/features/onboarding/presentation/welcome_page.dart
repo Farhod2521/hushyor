@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 
 import 'package:go_router/go_router.dart';
 
+import 'package:hushyor/core/l10n/l10n.dart';
 import 'package:hushyor/core/theme/colors.dart';
 import 'package:hushyor/core/theme/radii.dart';
 import 'package:hushyor/core/theme/spacing.dart';
@@ -27,50 +28,59 @@ class _WelcomePageState extends State<WelcomePage> {
   final _controller = PageController();
   int _page = 0;
 
-  static const _slides = [
+  static List<_Slide> get _slides => [
     _Slide(
-      art: _FamilyPhoto(),
-      title: _Headline(),
-      text: 'Ekran vaqtini nazorat qiling va sog‘lom odatlarni shakllantiring.',
+      art: const _FamilyPhoto(),
+      title: const _Headline(),
+      text: 'Ekran vaqtini nazorat qiling va sog‘lom odatlarni shakllantiring.'
+          .tr,
     ),
     _Slide(
       art: FeatureArt(
         icon: CupertinoIcons.hourglass,
         tone: BadgeTone.orange,
         chips: [
-          FeatureChip('Instagram', '55 daq', CupertinoIcons.camera_fill),
-          FeatureChip('Kunlik limit', '3 soat', CupertinoIcons.timer_fill),
-          FeatureChip('Uyqu vaqti', '22:00', CupertinoIcons.moon_fill),
+          FeatureChip('Instagram', '55 daq'.tr, CupertinoIcons.camera_fill),
+          FeatureChip(
+            'Kunlik limit'.tr,
+            '3 soat'.tr,
+            CupertinoIcons.timer_fill,
+          ),
+          FeatureChip('Uyqu vaqti'.tr, '22:00', CupertinoIcons.moon_fill),
         ],
       ),
-      title: _PlainTitle('Ekran vaqti\nme’yorida bo‘ladi'),
-      text: 'Ilovalarga limit qo‘ying, uyqu va dars vaqtini belgilang.',
+      title: _PlainTitle('Ekran vaqti\nme’yorida bo‘ladi'.tr),
+      text: 'Ilovalarga limit qo‘ying, uyqu va dars vaqtini belgilang.'.tr,
     ),
     _Slide(
       art: FeatureArt(
         icon: CupertinoIcons.location_solid,
         tone: BadgeTone.cyan,
         chips: [
-          FeatureChip('Uydan chiqdi', '07:40', CupertinoIcons.house_fill),
-          FeatureChip('Maktabga keldi', '08:02', CupertinoIcons.book_fill),
-          FeatureChip('Hozir', 'Maktabda', CupertinoIcons.location_fill),
+          FeatureChip('Uydan chiqdi'.tr, '07:40', CupertinoIcons.house_fill),
+          FeatureChip('Maktabga keldi'.tr, '08:02', CupertinoIcons.book_fill),
+          FeatureChip('Hozir'.tr, 'Maktabda'.tr, CupertinoIcons.location_fill),
         ],
       ),
-      title: _PlainTitle('Qayerdaligini\nbilib turasiz'),
-      text: 'Maktabga yetib borganda yoki uydan chiqqanda xabar olasiz.',
+      title: _PlainTitle('Qayerdaligini\nbilib turasiz'.tr),
+      text: 'Maktabga yetib borganda yoki uydan chiqqanda xabar olasiz.'.tr,
     ),
     _Slide(
       art: FeatureArt(
         icon: CupertinoIcons.checkmark_shield_fill,
         tone: BadgeTone.green,
         chips: [
-          FeatureChip('Qimor saytlari', 'Bloklangan', CupertinoIcons.nosign),
-          FeatureChip('18+ saytlar', 'Bloklangan', CupertinoIcons.globe),
-          FeatureChip('Himoya', 'Faol', CupertinoIcons.lock_fill),
+          FeatureChip(
+            'Qimor saytlari'.tr,
+            'Bloklangan'.tr,
+            CupertinoIcons.nosign,
+          ),
+          FeatureChip('18+ saytlar'.tr, 'Bloklangan'.tr, CupertinoIcons.globe),
+          FeatureChip('Himoya'.tr, 'Faol'.tr, CupertinoIcons.lock_fill),
         ],
       ),
-      title: _PlainTitle('Xavfli saytlardan\nhimoya'),
-      text: 'Qimor va kattalar uchun saytlar avtomatik bloklanadi.',
+      title: _PlainTitle('Xavfli saytlardan\nhimoya'.tr),
+      text: 'Qimor va kattalar uchun saytlar avtomatik bloklanadi.'.tr,
     ),
   ];
 
@@ -110,13 +120,13 @@ class _WelcomePageState extends State<WelcomePage> {
                   child: Column(
                     children: [
                       HButton(
-                        label: 'Boshlash',
+                        label: 'Boshlash'.tr,
                         trailingIcon: CupertinoIcons.arrow_right,
                         onPressed: () => context.push('/login'),
                       ),
                       const SizedBox(height: AppSpacing.md),
                       HButton(
-                        label: 'Hisobim bor',
+                        label: 'Hisobim bor'.tr,
                         variant: HButtonVariant.secondary,
                         onPressed: () => context.push('/login'),
                       ),
@@ -193,11 +203,11 @@ class _FamilyPhoto extends StatelessWidget {
 }
 
 TextStyle get _titleStyle => AppTypography.h2.copyWith(
-      fontSize: 27,
-      height: 1.22,
-      fontWeight: FontWeight.w800,
-      letterSpacing: -0.8,
-    );
+  fontSize: 27,
+  height: 1.22,
+  fontWeight: FontWeight.w800,
+  letterSpacing: -0.8,
+);
 
 class _PlainTitle extends StatelessWidget {
   const _PlainTitle(this.text);
@@ -220,16 +230,16 @@ class _Headline extends StatelessWidget {
         TextSpan(
           style: _titleStyle,
           children: [
-            const TextSpan(text: 'Telefon sizni emas —\n'),
+            TextSpan(text: 'Telefon sizni emas —\n'.tr),
             WidgetSpan(
               alignment: PlaceholderAlignment.baseline,
               baseline: TextBaseline.alphabetic,
               child: CustomPaint(
                 foregroundPainter: const _UnderlinePainter(),
-                child: Text('siz', style: _titleStyle),
+                child: Text('siz'.tr, style: _titleStyle),
               ),
             ),
-            const TextSpan(text: ' telefonni boshqaring'),
+            TextSpan(text: ' telefonni boshqaring'.tr),
           ],
         ),
         textAlign: TextAlign.center,
@@ -269,7 +279,7 @@ class _PageDots extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Semantics(
-      label: '${active + 1}-sahifa, jami $count',
+      label: trf('{0}-sahifa, jami {1}', [active + 1, count]),
       child: Row(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
@@ -282,9 +292,7 @@ class _PageDots extends StatelessWidget {
               margin: const EdgeInsets.symmetric(horizontal: 4),
               decoration: BoxDecoration(
                 borderRadius: AppRadii.pill,
-                color: i == active
-                    ? AppColors.brandBlue
-                    : const Color(0xFFC9D2EC),
+                color: i == active ? AppColors.brandBlue : AppColors.divider,
               ),
             ),
         ],

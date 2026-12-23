@@ -11,6 +11,9 @@ class GuardStatus {
     this.accessibility = false,
     this.lastSyncAt,
     this.lastError,
+    this.childName,
+    this.childAvatar,
+    this.batteryUnrestricted = true,
   });
 
   final bool linked;
@@ -23,6 +26,13 @@ class GuardStatus {
   final bool accessibility;
   final DateTime? lastSyncAt;
   final String? lastError;
+
+  /// Ota-ona qo'ygan ism va avatar (qoidalar bilan keladi).
+  final String? childName;
+  final String? childAvatar;
+
+  /// Batareya tejash ilovani fonda to'xtatmaydi (cheklov olib tashlangan).
+  final bool batteryUnrestricted;
 }
 
 class TodayApp {
@@ -32,6 +42,8 @@ class TodayApp {
     required this.seconds,
     required this.launches,
     this.iconBase64,
+    this.ruleMode,
+    this.ruleLimitMinutes,
   });
 
   final String packageName;
@@ -39,13 +51,47 @@ class TodayApp {
   final int seconds;
   final int launches;
   final String? iconBase64;
+
+  /// Ota-ona qoidasi: 'blocked', 'limited' yoki null (ruxsat etilgan).
+  final String? ruleMode;
+  final int? ruleLimitMinutes;
 }
 
 class TodaySummary {
-  const TodaySummary({required this.totalSeconds, required this.apps});
+  const TodaySummary({
+    required this.totalSeconds,
+    required this.apps,
+    this.usageAccess = true,
+    this.yesterdaySeconds,
+    this.firstUseHour,
+    this.manufacturer,
+    this.model,
+    this.sdk,
+    this.battery,
+  });
 
   final int totalSeconds;
   final List<TodayApp> apps;
+
+  /// "Foydalanish ma'lumotlari"ga ruxsat berilganmi.
+  final bool usageAccess;
+  final int? yesterdaySeconds;
+
+  /// Bugun telefon birinchi ishlatilgan soat (0–23).
+  final int? firstUseHour;
+  final String? manufacturer;
+  final String? model;
+  final int? sdk;
+  final int? battery;
+
+  int get launches => apps.fold(0, (n, a) => n + a.launches);
+
+  /// Kechagiga nisbatan o'zgarish, foizda.
+  int? get changePercent {
+    final y = yesterdaySeconds;
+    if (y == null || y < 60) return null;
+    return ((totalSeconds - y) * 100 / y).round();
+  }
 }
 
 class Guard {
@@ -83,6 +129,11 @@ class Guard {
     'deviceToken': deviceToken,
   });
 
+  /// "Batareya cheklovini olib tashlash" tizim oynasi.
+  Future<bool> requestIgnoreBatteryOptimizations() async =>
+      await _channel.invokeMethod<bool>('requestIgnoreBatteryOptimizations') ??
+      false;
+
   Future<void> clearCredentials() => _channel.invokeMethod('clearCredentials');
 
   Future<void> startGuard() => _channel.invokeMethod('startGuard');
@@ -101,15 +152,28 @@ class Guard {
       accessibility: m['accessibility'] == true,
       lastSyncAt: last > 0 ? DateTime.fromMillisecondsSinceEpoch(last) : null,
       lastError: m['lastError'] as String?,
+      childName: m['childName'] as String?,
+      childAvatar: m['childAvatar'] as String?,
+      batteryUnrestricted: m['batteryUnrestricted'] != false,
     );
   }
 
-  Future<TodaySummary> todaySummary() async {
+  /// [all] bo'lsa bugun ochilmagan ilovalar ham qaytadi.
+  Future<TodaySummary> todaySummary({bool all = false}) async {
     final m =
-        await _channel.invokeMapMethod<String, Object?>('getTodaySummary') ??
+        await _channel.invokeMapMethod<String, Object?>('getTodaySummary', {
+          'all': all,
+        }) ??
         const {};
     return TodaySummary(
+      usageAccess: m['usageAccess'] != false,
       totalSeconds: (m['totalSeconds'] as num?)?.toInt() ?? 0,
+      yesterdaySeconds: (m['yesterdaySeconds'] as num?)?.toInt(),
+      firstUseHour: (m['firstUseHour'] as num?)?.toInt(),
+      manufacturer: m['manufacturer'] as String?,
+      model: m['model'] as String?,
+      sdk: (m['sdk'] as num?)?.toInt(),
+      battery: (m['battery'] as num?)?.toInt(),
       apps: [
         for (final raw in (m['apps'] as List<Object?>?) ?? const [])
           if (raw is Map)
@@ -119,6 +183,8 @@ class Guard {
               seconds: (raw['seconds'] as num).toInt(),
               launches: (raw['launches'] as num?)?.toInt() ?? 0,
               iconBase64: raw['iconBase64'] as String?,
+              ruleMode: raw['ruleMode'] as String?,
+              ruleLimitMinutes: (raw['ruleLimitMinutes'] as num?)?.toInt(),
             ),
       ],
     );
