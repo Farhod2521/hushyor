@@ -11,10 +11,13 @@ from aiogram.fsm.context import FSMContext
 from aiogram.fsm.state import State, StatesGroup
 from aiogram.types import CallbackQuery, Message
 from aiogram.types import User as TgUser
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.bot import keyboards as kb
+from app.bot.handlers.login import menu_screen
 from app.bot.middleware import texts_for
-from app.bot.texts import T, labels
+from app.bot.texts import T
+from app.bot.ui import edit
 from app.core.config import settings
 from app.core.logging import get_logger
 from app.db.redis import get_redis
@@ -48,7 +51,7 @@ async def _is_admin_reply(message: Message) -> dict[str, int] | bool:
 async def admin_reply(message: Message, t: T, target: int) -> None:
     assert message.bot is not None
     user_t = await texts_for(target)
-    finish = kb.rows([kb.btn(user_t("b_reply"), "support", style=kb.GREEN)])
+    finish = kb.rows([kb.btn(user_t("b_reply"), "support", style=kb.GREEN, icon="write")])
     try:
         await message.bot.send_message(target, user_t("support_reply"))
         await message.copy_to(target, reply_markup=finish)
@@ -60,7 +63,6 @@ async def admin_reply(message: Message, t: T, target: int) -> None:
 
 
 @router.message(Command("support"))
-@router.message(F.text.in_(labels("m_support")))
 async def msg_support(message: Message, state: FSMContext, t: T) -> None:
     await state.set_state(Support.writing)
     finish = kb.rows([kb.btn(t("b_finish"), "supportend")])
@@ -75,10 +77,11 @@ async def cb_support(query: CallbackQuery, state: FSMContext, t: T) -> None:
 
 
 @router.callback_query(kb.Cb.filter(F.do == "supportend"))
-async def cb_finish(query: CallbackQuery, state: FSMContext, t: T) -> None:
+async def cb_finish(
+    query: CallbackQuery, state: FSMContext, t: T, user: User | None, session: AsyncSession
+) -> None:
     await state.clear()
-    if isinstance(query.message, Message):
-        await query.message.edit_reply_markup(reply_markup=None)
+    await edit(query, *await menu_screen(t, query.from_user, session, user))
     await query.answer(t("finished"))
 
 

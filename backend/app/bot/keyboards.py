@@ -17,6 +17,27 @@ LOCK_MINUTES = (15, 30, 60, 120, 240, 480)
 LIMIT_MINUTES = (15, 30, 60, 120, 180)
 
 
+# Telegram'ning ochiq to'plamidan (getForumTopicIconStickers) animatsion ikonkalar.
+ICONS = {
+    "children": "5386435923204382258",  # oila
+    "stats": "5350305691942788490",  # o'sish grafigi
+    "requests": "5309984423003823246",  # karnay
+    "support": "5417915203100613993",  # suhbat
+    "lang": "5370870893004203704",  # gapirayotgan odam
+    "help": "5312536423851630001",  # lampochka
+    "admin": "5357107601584693888",  # toj
+    "home": "5312486108309757006",  # uy
+    "apps": "5409357944619802453",  # telefon
+    "sites": "5309965701241379366",  # lupa
+    "schedule": "5433614043006903194",  # kalendar
+    "lock": "5377494501373780436",  # qo'riqchi
+    "ok": "5237699328843200968",  # yashil belgi
+    "refresh": "5312016608254762256",  # chaqmoq
+    "write": "5238156910363950406",  # yozayotgan qo'l
+    "news": "5434144690511290129",  # gazeta
+}
+
+
 class Cb(CallbackData, prefix="c"):
     """Telegram 64 baytgacha ruxsat beradi: `id` — UUID, `x` — qisqa qo'shimcha."""
 
@@ -26,10 +47,19 @@ class Cb(CallbackData, prefix="c"):
 
 
 def btn(
-    text: str, do: str, id: str = "", x: str | int = "", style: str | None = None
+    text: str,
+    do: str,
+    id: str = "",
+    x: str | int = "",
+    style: str | None = None,
+    icon: str | None = None,
 ) -> InlineKeyboardButton:
-    data = Cb(do=do, id=id, x=str(x)).pack()
-    return InlineKeyboardButton(text=text, callback_data=data, style=style)
+    return InlineKeyboardButton(
+        text=text,
+        callback_data=Cb(do=do, id=id, x=str(x)).pack(),
+        style=style,
+        icon_custom_emoji_id=ICONS[icon] if icon else None,
+    )
 
 
 def rows(*lines: list[InlineKeyboardButton]) -> InlineKeyboardMarkup:
@@ -40,16 +70,23 @@ def grid(buttons: list[InlineKeyboardButton], width: int) -> list[list[InlineKey
     return [buttons[i : i + width] for i in range(0, len(buttons), width)]
 
 
-def main_menu(t: T, admin: bool) -> ReplyKeyboardMarkup:
-    keyboard = [
-        [KeyboardButton(text=t("m_children"), style=BLUE)],
-        [KeyboardButton(text=t("m_stats")), KeyboardButton(text=t("m_requests"))],
-        [KeyboardButton(text=t("m_support"), style=GREEN)],
-        [KeyboardButton(text=t("m_lang")), KeyboardButton(text=t("m_help"))],
-    ]
-    if admin:
-        keyboard.append([KeyboardButton(text=t("m_admin"), style=RED)])
-    return ReplyKeyboardMarkup(keyboard=keyboard, resize_keyboard=True, is_persistent=True)
+def home(t: T) -> list[InlineKeyboardButton]:
+    return [btn(t("b_menu"), "menu", icon="home")]
+
+
+def main_menu(t: T, admin: bool, pending: int = 0) -> InlineKeyboardMarkup:
+    """[pending] — javob kutayotgan so'rovlar: bo'lsa, tugma qizarib sonini ko'rsatadi."""
+    requests = t("m_requests") + (f" ({pending})" if pending else "")
+    return rows(
+        [btn(t("m_children"), "children", style=BLUE, icon="children")],
+        [
+            btn(t("m_stats"), "statsall", icon="stats"),
+            btn(requests, "reqs", style=RED if pending else None, icon="requests"),
+        ],
+        [btn(t("m_support"), "support", style=GREEN, icon="support")],
+        [btn(t("m_lang"), "langpick", icon="lang"), btn(t("m_help"), "help", icon="help")],
+        [btn(t("m_admin"), "admin", icon="admin")] if admin else [],
+    )
 
 
 def phone(t: T) -> ReplyKeyboardMarkup:
@@ -59,21 +96,33 @@ def phone(t: T) -> ReplyKeyboardMarkup:
     )
 
 
-def languages() -> InlineKeyboardMarkup:
-    return rows([btn("🇺🇿 O'zbekcha", "lang", x="uz"), btn("🇷🇺 Русский", "lang", x="ru")])
+def languages(t: T) -> InlineKeyboardMarkup:
+    return rows(
+        [btn("🇺🇿 O'zbekcha", "lang", x="uz"), btn("🇷🇺 Русский", "lang", x="ru")],
+        home(t),
+    )
 
 
 def child_card(t: T, child_id: str, locked: bool) -> InlineKeyboardMarkup:
     lock = (
-        btn(t("b_unlock"), "unlock", child_id, style=GREEN)
+        btn(t("b_unlock"), "unlock", child_id, style=GREEN, icon="ok")
         if locked
-        else btn(t("b_lock"), "lockpick", child_id, style=RED)
+        else btn(t("b_lock"), "lockpick", child_id, style=RED, icon="lock")
     )
     return rows(
-        [btn(t("b_stats"), "stats", child_id, "0", BLUE), btn(t("b_apps"), "apps", child_id, 0)],
-        [btn(t("b_sites"), "sites", child_id), btn(t("b_schedule"), "sched", child_id)],
+        [
+            btn(t("b_stats"), "stats", child_id, "0", BLUE, "stats"),
+            btn(t("b_apps"), "apps", child_id, 0, icon="apps"),
+        ],
+        [
+            btn(t("b_sites"), "sites", child_id, icon="sites"),
+            btn(t("b_schedule"), "sched", child_id, icon="schedule"),
+        ],
         [lock],
-        [btn(t("b_all_children"), "children"), btn(t("b_refresh"), "child", child_id)],
+        [
+            btn(t("b_all_children"), "children"),
+            btn(t("b_refresh"), "child", child_id, icon="refresh"),
+        ],
     )
 
 
@@ -111,7 +160,7 @@ def app_rule(
         *grid(limits, 3),
         [
             btn(t("b_block"), "rule", child_id, f"{app_key}.b", RED),
-            btn(t("b_allow"), "rule", child_id, f"{app_key}.a", GREEN),
+            btn(t("b_allow"), "rule", child_id, f"{app_key}.a", GREEN, "ok"),
         ],
         [btn(t("b_back"), "apps", child_id, 0)],
     )
@@ -120,7 +169,7 @@ def app_rule(
 def time_request(t: T, request_id: str, minutes: int) -> InlineKeyboardMarkup:
     others = [m for m in (15, 60) if m != minutes]
     return rows(
-        [btn(t("b_approve", time=t.minutes(minutes)), "ok", request_id, minutes, GREEN)],
+        [btn(t("b_approve", time=t.minutes(minutes)), "ok", request_id, minutes, GREEN, "ok")],
         [btn(t("b_approve", time=t.minutes(m)), "ok", request_id, m) for m in others],
         [btn(t("b_reject"), "no", request_id, style=RED)],
     )

@@ -13,8 +13,8 @@ from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.bot import keyboards as kb
-from app.bot.handlers.children import edit
-from app.bot.texts import T, labels
+from app.bot.texts import T
+from app.bot.ui import edit
 from app.core.config import settings
 from app.core.logging import get_logger
 from app.models.child import Child
@@ -64,20 +64,23 @@ async def _panel(t: T, session: AsyncSession) -> str:
 
 def _panel_buttons(t: T) -> InlineKeyboardMarkup:
     return kb.rows(
-        [kb.btn(t("b_broadcast"), "bcast", style=kb.BLUE)],
-        [kb.btn(t("b_refresh"), "admin")],
+        [kb.btn(t("b_broadcast"), "bcast", style=kb.BLUE, icon="news")],
+        [kb.btn(t("b_refresh"), "admin", icon="refresh")],
+        kb.home(t),
     )
 
 
 @router.message(Command("admin"))
-@router.message(F.text.in_(labels("m_admin")))
 async def msg_admin(message: Message, state: FSMContext, t: T, session: AsyncSession) -> None:
     await state.clear()
     await message.answer(await _panel(t, session), reply_markup=_panel_buttons(t))
 
 
 @router.callback_query(kb.Cb.filter(F.do == "admin"))
-async def cb_admin(query: CallbackQuery, t: T, session: AsyncSession) -> None:
+async def cb_admin(
+    query: CallbackQuery, state: FSMContext, t: T, session: AsyncSession
+) -> None:
+    await state.clear()
     await edit(query, await _panel(t, session), _panel_buttons(t))
     await query.answer()
 
@@ -108,7 +111,7 @@ async def on_broadcast_text(
     await state.set_state(Broadcast.confirming)
     await state.update_data(message_id=message.message_id)
     buttons = kb.rows(
-        [kb.btn(t("b_send"), "bsend", x=message.message_id, style=kb.GREEN)],
+        [kb.btn(t("b_send"), "bsend", x=message.message_id, style=kb.GREEN, icon="news")],
         [kb.btn(t("b_cancel"), "bcancel", style=kb.RED)],
     )
     count = len(await _recipients(session))

@@ -3,7 +3,6 @@
 from html import escape
 
 from aiogram import F, Router
-from aiogram.exceptions import TelegramBadRequest
 from aiogram.filters import Command
 from aiogram.fsm.context import FSMContext
 from aiogram.types import CallbackQuery, InlineKeyboardMarkup, Message
@@ -21,7 +20,8 @@ from app.api.v1.controls import (
 from app.bot import keyboards as kb
 from app.bot import views
 from app.bot.handlers.login import ask_phone
-from app.bot.texts import T, labels
+from app.bot.texts import T
+from app.bot.ui import edit
 from app.models.schedule import Schedule
 from app.models.user import User
 
@@ -33,37 +33,24 @@ APPS_PER_PAGE = 8
 SITES_SHOWN = 20
 
 
-async def edit(query: CallbackQuery, text: str, markup: InlineKeyboardMarkup | None) -> None:
-    """Shu xabarning o'zini yangilaydi, chat to'lib ketmaydi."""
-    if not isinstance(query.message, Message):
-        return
-    try:
-        await query.message.edit_text(text, reply_markup=markup)
-    except TelegramBadRequest as e:
-        # "Yangilash" bosilganda hech narsa o'zgarmagan bo'lishi mumkin.
-        if "not modified" not in e.message:
-            raise
-
-
 # --- Ro'yxat va karta ----------------------------------------------------------
 
 
 async def _children_screen(
     t: T, session: AsyncSession, user: User, title: str, do: str
-) -> tuple[str, InlineKeyboardMarkup | None]:
+) -> tuple[str, InlineKeyboardMarkup]:
     children = await views.children_of(session, user.id)
     if not children:
-        return t("no_children"), None
+        return t("no_children"), kb.rows(kb.home(t))
     lines = [await views.child_line(t, session, c) for c in children]
     x = "0" if do == "stats" else ""
     buttons = [
         kb.btn(f"{views.face(c)} {c.name}", do, c.id, x, kb.BLUE) for c in children
     ]
-    return "\n\n".join([t(title), *lines]), kb.rows(*kb.grid(buttons, 2))
+    return "\n\n".join([t(title), *lines]), kb.rows(*kb.grid(buttons, 2), kb.home(t))
 
 
 @router.message(Command("children"))
-@router.message(F.text.in_(labels("m_children")))
 async def msg_children(
     message: Message, state: FSMContext, t: T, user: User | None, session: AsyncSession
 ) -> None:
@@ -76,7 +63,6 @@ async def msg_children(
 
 
 @router.message(Command("stats"))
-@router.message(F.text.in_(labels("m_stats")))
 async def msg_stats(
     message: Message, state: FSMContext, t: T, user: User | None, session: AsyncSession
 ) -> None:
@@ -89,8 +75,20 @@ async def msg_stats(
 
 
 @router.callback_query(kb.Cb.filter(F.do == "children"))
-async def cb_children(query: CallbackQuery, t: T, user: User, session: AsyncSession) -> None:
+async def cb_children(
+    query: CallbackQuery, state: FSMContext, t: T, user: User, session: AsyncSession
+) -> None:
+    await state.clear()
     await edit(query, *await _children_screen(t, session, user, "children", "child"))
+    await query.answer()
+
+
+@router.callback_query(kb.Cb.filter(F.do == "statsall"))
+async def cb_stats_all(
+    query: CallbackQuery, state: FSMContext, t: T, user: User, session: AsyncSession
+) -> None:
+    await state.clear()
+    await edit(query, *await _children_screen(t, session, user, "stats_pick", "stats"))
     await query.answer()
 
 

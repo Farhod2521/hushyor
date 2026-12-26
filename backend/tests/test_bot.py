@@ -11,8 +11,8 @@ import pytest
 from aiogram import Bot
 from aiogram.client.default import DefaultBotProperties
 from aiogram.client.session.base import BaseSession
-from aiogram.exceptions import TelegramForbiddenError
-from aiogram.methods import CopyMessage, EditMessageText, SendMessage, TelegramMethod
+from aiogram.exceptions import TelegramBadRequest, TelegramForbiddenError
+from aiogram.methods import CopyMessage, SendMessage, TelegramMethod
 from aiogram.types import Chat, InlineKeyboardMarkup, Message, MessageId, Update
 from httpx import AsyncClient
 from sqlalchemy import delete, select
@@ -20,6 +20,7 @@ from sqlalchemy import delete, select
 from app.bot.handlers import requests as bot_requests
 from app.bot.polling import create_dispatcher
 from app.bot.texts import RU, UZ
+from app.bot.ui import IconFallback
 from app.core.config import settings
 from app.db.redis import get_redis
 from app.models.user import User
@@ -38,6 +39,7 @@ class FakeTelegram(BaseSession):
         super().__init__()
         self.calls: list[TelegramMethod[Any]] = []
         self.blocked: set[int] = set()
+        self.reject_icons = False
 
     async def close(self) -> None: ...
 
@@ -47,6 +49,9 @@ class FakeTelegram(BaseSession):
     async def make_request(self, bot: Bot, method: Any, timeout: Any = None) -> Any:  # noqa: ASYNC109
         if getattr(method, "chat_id", None) in self.blocked:
             raise TelegramForbiddenError(method=method, message="blocked")
+        markup = getattr(method, "reply_markup", None)
+        if self.reject_icons and "icon_custom_emoji_id='" in repr(markup):
+            raise TelegramBadRequest(method=method, message="DOCUMENT_INVALID")
         self.calls.append(method)
         if isinstance(method, SendMessage):
             chat = Chat(id=method.chat_id, type="private")
@@ -143,9 +148,10 @@ async def test_every_child_button_works(
     r = await client.post(f"{BASE}/device/usage", json=usage, headers=dev)
     assert r.status_code < 300, r.text
 
-    [listing] = await phone.send(UZ["m_children"])
+    [_, menu] = await phone.send("/start")
+    queue, seen = list(buttons(menu).values()), set()
+    [listing, _] = await phone.press("c:children::")
     assert "Ali" in listing.text and "1 soat 15 daq" in listing.text
-    queue, seen = list(buttons(listing).values()), set()
     while queue:
         data = queue.pop()
         if data in seen:
@@ -155,12 +161,13 @@ async def test_every_child_button_works(
         calls = await phone.press(data)
         assert calls and not any(getattr(c, "show_alert", None) for c in calls), (data, calls)
         for call in calls:
-            if isinstance(call, EditMessageText) and call.reply_markup:
+            if isinstance(getattr(call, "reply_markup", None), InlineKeyboardMarkup):
                 queue += buttons(call).values()
     actions = {d.split(":")[1] for d in seen}
     assert actions >= {
         "child", "children", "stats", "apps", "app", "rule", "sites", "sched", "schedset",
-        "lockpick", "lock", "unlock",
+        "lockpick", "lock", "unlock", "menu", "statsall", "reqs", "support", "supportend",
+        "langpick", "lang", "help",
     }
 
 
@@ -265,17 +272,18 @@ async def test_new_user_registers_and_logs_in(phone: Phone, db: Any) -> None:
         [wrong] = await phone._feed(message=phone.message(contact=other))
         assert wrong.text == RU["wrong_contact"]
         own = {"phone_number": "+998901112233", "first_name": "x", "user_id": phone.id}
-        [menu] = await phone._feed(message=phone.message(contact=own))
-        assert RU["done"] in menu.text and "A&lt;b&gt;" in menu.text
+        [done, menu] = await phone._feed(message=phone.message(contact=own))
+        assert done.text == RU["done"] and done.reply_markup.remove_keyboard
+        assert "A&lt;b&gt;" in menu.text and "c:children::" in buttons(menu).values()
         status = await LoginStore(get_redis()).get_status(token, "nonce")
         assert status is not None and status["status"] == "confirmed"
 
         # Ikkinchi kirishda raqam so'ralmaydi.
         token = await LoginStore(get_redis()).create_pending("nonce")
-        [menu] = await phone.send(f"/start login_{token}")
-        assert RU["done"] in menu.text
-        [expired] = await phone.send("/start login_yoq")
-        assert RU["login_expired"] in expired.text
+        [done, _] = await phone.send(f"/start login_{token}")
+        assert done.text == RU["done"]
+        [expired, _] = await phone.send("/start login_yoq")
+        assert expired.text == RU["login_expired"]
 
         # Til almashadi va saqlanadi.
         await phone.press("c:lang::uz")
@@ -284,7 +292,7 @@ async def test_new_user_registers_and_logs_in(phone: Phone, db: Any) -> None:
     finally:
         await db.execute(delete(User).where(User.telegram_id == phone.id))
         await db.commit()
-        await get_redis().delete(f"bot:lang:{phone.id}")
+        await get_redis().delete(f"bot:lang:{phone.id}", f"bot:inline_menu:{phone.id}")
 
 
 async def test_support_chat_both_ways(
@@ -293,7 +301,7 @@ async def test_support_chat_both_ways(
     user_id = phone.id
     await get_redis().delete(f"bot:support_rate:{user_id}")
     monkeypatch.setattr(settings, "telegram_admin_ids", "")
-    await phone.send(UZ["m_support"])
+    await phone.press("c:support::")
     [failed] = await phone.send("salom")
     assert failed.text == UZ["support_fail"]
 
@@ -303,11 +311,10 @@ async def test_support_chat_both_ways(
     assert head.chat_id == copy.chat_id == ADMIN and str(user_id) in head.text
     assert sent.text == UZ["support_sent"]
 
-    # Menyu tugmasi adminga ketmaydi, bo'limni ochadi va yozishuvni yopadi.
-    [menu] = await phone.send(UZ["m_children"])
-    assert menu.chat_id == user_id
-    [other] = await phone.send("oddiy matn")
-    assert other.text == UZ["fallback"]
+    # Istalgan menyu tugmasi yozishuvni yopadi: keyingi matn adminga ketmaydi.
+    await phone.press("c:children::")
+    other = await phone.send("oddiy matn")
+    assert {c.chat_id for c in other} == {user_id} and "Bosh menyu" in other[-1].text
 
     # Admin reply qiladi — javob foydalanuvchiga boradi.
     head_id = [k async for k in get_redis().scan_iter(match=f"bot:support:{ADMIN}:*")][0]
@@ -324,9 +331,9 @@ async def test_admin_panel_and_broadcast(
     phone: Phone, db: Any, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     # Oddiy foydalanuvchi panelni ocholmaydi.
-    [denied] = await phone.send("/admin")
-    assert denied.text == UZ["fallback"]
-    assert await phone.press("c:bcast::") == []
+    denied = await phone.send("/admin")
+    assert "c:admin::" not in buttons(denied[-1]).values()
+    assert [type(c).__name__ for c in await phone.press("c:bcast::")] == ["AnswerCallbackQuery"]
 
     monkeypatch.setattr(settings, "telegram_admin_ids", str(ADMIN))
     db.add_all([User(id=f"bot-test-{i}", telegram_id=ADMIN + i, plan="free") for i in range(3)])
@@ -354,4 +361,27 @@ async def test_admin_panel_and_broadcast(
 
 
 async def test_group_chat_is_ignored(phone: Phone) -> None:
-    assert await phone.send(UZ["m_children"], chat_type="group") == []
+    assert await phone.send("/children", chat_type="group") == []
+
+
+async def test_menu_shows_pending_requests_and_removes_old_keyboard(
+    client: AsyncClient, auth: dict[str, str], phone: Phone
+) -> None:
+    _, dev = await _setup(client, auth)
+    await _ask(client, dev)
+    # Eski pastki klaviaturaning tugmasi: klaviatura olinadi, inline menyu chiqadi.
+    [moved, menu] = await phone.send("📊 Statistika")
+    assert moved.reply_markup.remove_keyboard
+    assert "So'rovlar (1)" in buttons(menu)
+    # Keyingi safar faqat menyu.
+    assert len(await phone.send("/start")) == 1
+    [title, _, request] = await phone.press("c:reqs::")
+    assert "1" in title.text and "YouTube" in request.text
+
+
+async def test_menu_survives_rejected_icons(phone: Phone) -> None:
+    phone.bot.session.middleware(IconFallback())
+    phone.api.reject_icons = True
+    menu = (await phone.send("/start"))[-1]
+    assert menu.reply_markup.inline_keyboard[0][0].icon_custom_emoji_id is None
+    assert "Farzandlarim" in buttons(menu)

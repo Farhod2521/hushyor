@@ -16,6 +16,7 @@ from fastapi import HTTPException
 from app.bot.handlers import admin, children, login, requests, support
 from app.bot.middleware import ContextMiddleware, texts_for
 from app.bot.texts import LANGS, T
+from app.bot.ui import IconFallback
 from app.core.config import settings
 from app.core.logging import get_logger
 from app.db import models  # noqa: F401 — FK'lar uchun barcha jadvallar kerak
@@ -62,7 +63,7 @@ def create_dispatcher() -> Dispatcher:
     dp.message.outer_middleware(ContextMiddleware())
     dp.callback_query.outer_middleware(ContextMiddleware())
     dp.errors.register(on_error)
-    # Tartib muhim: menyu tugmalari "adminga yozish" holatidan oldin ushlanadi.
+    # Tartib muhim: buyruqlar "adminga yozish" holatidan oldin ushlanadi.
     dp.include_routers(
         login.router,
         children.router,
@@ -95,6 +96,7 @@ async def main() -> None:
         token=settings.telegram_bot_token,
         default=DefaultBotProperties(parse_mode="HTML", link_preview_is_disabled=True),
     )
+    bot.session.middleware(IconFallback())
     dp = create_dispatcher()
 
     # Bot qayta ishga tushayotganda kelgan xabarlar yo'qolmasin.

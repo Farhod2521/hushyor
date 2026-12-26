@@ -19,10 +19,10 @@ from app.api.v1.controls import (
     reject_request,
 )
 from app.bot import keyboards as kb
-from app.bot.handlers.children import edit
 from app.bot.handlers.login import ask_phone
 from app.bot.middleware import texts_for
-from app.bot.texts import T, labels
+from app.bot.texts import T
+from app.bot.ui import edit
 from app.core.logging import get_logger
 from app.db.redis import get_redis
 from app.db.session import session_factory
@@ -45,8 +45,17 @@ def _text(t: T, r: TimeRequestOut) -> str:
     )
 
 
+def _title(t: T, pending: list[TimeRequestOut]) -> str:
+    return t("requests", n=len(pending)) if pending else t("no_requests")
+
+
+async def _send_requests(message: Message, t: T, pending: list[TimeRequestOut]) -> None:
+    """Har bir so'rov alohida xabar: o'zining tasdiqlash tugmalari bilan."""
+    for r in pending[:10]:
+        await message.answer(_text(t, r), reply_markup=kb.time_request(t, r.id, r.minutes))
+
+
 @router.message(Command("requests"))
-@router.message(F.text.in_(labels("m_requests")))
 async def msg_requests(
     message: Message, state: FSMContext, t: T, user: User | None, session: AsyncSession
 ) -> None:
@@ -55,12 +64,20 @@ async def msg_requests(
         await ask_phone(message, t)
         return
     pending = await list_requests(user, session)
-    if not pending:
-        await message.answer(t("no_requests"))
-        return
-    await message.answer(t("requests", n=len(pending)))
-    for r in pending[:10]:
-        await message.answer(_text(t, r), reply_markup=kb.time_request(t, r.id, r.minutes))
+    await message.answer(_title(t, pending), reply_markup=kb.rows(kb.home(t)))
+    await _send_requests(message, t, pending)
+
+
+@router.callback_query(kb.Cb.filter(F.do == "reqs"))
+async def cb_requests(
+    query: CallbackQuery, state: FSMContext, t: T, user: User, session: AsyncSession
+) -> None:
+    await state.clear()
+    pending = await list_requests(user, session)
+    await edit(query, _title(t, pending), kb.rows(kb.home(t)))
+    await query.answer()
+    if isinstance(query.message, Message):
+        await _send_requests(query.message, t, pending)
 
 
 @router.callback_query(kb.Cb.filter(F.do.in_({"ok", "no"})))
