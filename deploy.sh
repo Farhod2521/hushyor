@@ -35,6 +35,7 @@ for key in DOMAIN POSTGRES_PASSWORD JWT_SECRET TELEGRAM_BOT_TOKEN TELEGRAM_BOT_U
   [ -n "$(env_get $key)" ] || die ".env da $key bo‘sh"
 done
 [ "$(env_get APP_ENV)" = prod ] || die ".env da APP_ENV=prod bo‘lishi kerak (local .env ko‘chirilgan bo‘lishi mumkin)"
+[ -n "$(env_get TELEGRAM_ADMIN_IDS)" ] || echo "Eslatma: TELEGRAM_ADMIN_IDS bo‘sh, botda “Adminga yozish” ishlamaydi"
 case "$(env_get JWT_SECRET)" in change-me*) die "JWT_SECRET almashtirilmagan" ;; esac
 DOMAIN=$(env_get DOMAIN)
 

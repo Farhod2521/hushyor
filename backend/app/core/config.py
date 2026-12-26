@@ -20,6 +20,8 @@ class Settings(BaseSettings):
     telegram_bot_token: str = ""
     telegram_bot_username: str = "HushyorBot"
     telegram_webhook_secret: str = "change-me"
+    # Admin panel va "Adminga yozish" uchun Telegram ID'lar, vergul bilan.
+    telegram_admin_ids: str = ""
     bot_mode: str = "polling"  # polling | webhook
 
     fcm_project_id: str = ""
@@ -35,6 +37,10 @@ class Settings(BaseSettings):
     log_level: str = "INFO"
 
     sentry_dsn: str = ""
+
+    @property
+    def admin_ids(self) -> list[int]:
+        return [int(x) for x in self.telegram_admin_ids.replace(" ", "").split(",") if x]
 
 
 settings = Settings()

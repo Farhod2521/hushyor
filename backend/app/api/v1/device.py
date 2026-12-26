@@ -25,6 +25,7 @@ from app.models.time_request import TimeRequest
 from app.models.usage_daily import UsageDaily, UsageHourly
 from app.services import controls
 from app.services.app_catalog import categorize, looks_like_gambling
+from app.services.bot_queue import push_time_request
 from app.services.pairing_store import PairingStore
 
 router = APIRouter(tags=["device"])
@@ -529,6 +530,7 @@ async def create_time_request(
     )
     session.add(req)
     await session.commit()
+    await push_time_request(get_redis(), req.id)
     return _request_out(req)
 
 
