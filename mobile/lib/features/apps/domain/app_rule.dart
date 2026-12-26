@@ -44,6 +44,16 @@ class AppRule extends Equatable {
     iconBase64: iconBase64,
   );
 
+  AppRule withLimit(int? minutes) => AppRule(
+    name: name,
+    packageName: packageName,
+    category: category,
+    minutes: this.minutes,
+    limitMinutes: minutes,
+    blocked: blocked,
+    iconBase64: iconBase64,
+  );
+
   @override
   List<Object?> get props => [
     name,
@@ -106,6 +116,14 @@ abstract interface class AppsRepository {
   Future<void> setBlocked(
     String childId,
     String packageName, {
+    required bool blocked,
+  });
+
+  /// Kunlik limit; null — cheklovsiz. Bloklangan ilova bloklanganicha qoladi.
+  Future<void> setLimit(
+    String childId,
+    String packageName, {
+    required int? minutes,
     required bool blocked,
   });
 }

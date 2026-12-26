@@ -8,6 +8,7 @@ import 'package:hushyor/features/apps/domain/app_rule.dart';
 import 'package:hushyor/features/dashboard/domain/dashboard.dart';
 import 'package:hushyor/features/dashboard/presentation/dashboard_cubit.dart';
 import 'package:hushyor/features/dashboard/presentation/dashboard_page.dart';
+import 'package:hushyor/features/schedules/domain/schedule.dart';
 
 class _Repo implements DashboardRepository {
   @override
@@ -41,7 +42,16 @@ class _Repo implements DashboardRepository {
       );
 
   @override
-  Future<void> lockNow(String childId) async {}
+  Future<void> lockNow(String childId, {int? minutes}) async {}
+
+  @override
+  Future<void> unlock(String childId) async {}
+
+  @override
+  Future<List<TimeRequest>> timeRequests() async => const [];
+
+  @override
+  Future<void> decideRequest(String id, {required bool approve}) async {}
 }
 
 class _AppsRepo implements AppsRepository {
@@ -78,6 +88,25 @@ class _AppsRepo implements AppsRepository {
     String packageName, {
     required bool blocked,
   }) async {}
+
+  @override
+  Future<void> setLimit(
+    String childId,
+    String packageName, {
+    required int? minutes,
+    required bool blocked,
+  }) async {}
+}
+
+class _SchedulesRepo implements SchedulesRepository {
+  @override
+  Future<List<Schedule>> list(String childId) async => const [];
+
+  @override
+  Future<Schedule> save(String childId, Schedule schedule) async => schedule;
+
+  @override
+  Future<void> delete(String childId, String scheduleId) async {}
 }
 
 void main() {
@@ -114,14 +143,18 @@ void main() {
       await tester.pumpWidget(
         MaterialApp(
           home: Scaffold(
-            body: RepositoryProvider<AppsRepository>.value(
-              value: _AppsRepo(),
+            body: MultiRepositoryProvider(
+              providers: [
+                RepositoryProvider<AppsRepository>.value(value: _AppsRepo()),
+                RepositoryProvider<SchedulesRepository>.value(
+                  value: _SchedulesRepo(),
+                ),
+              ],
               child: BlocProvider.value(
                 value: cubit,
                 child: DashboardPage(
                   parentName: 'Azizbek',
                   onOpenSettings: () {},
-                  onOpenApps: () {},
                 ),
               ),
             ),

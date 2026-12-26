@@ -1,30 +1,97 @@
+# Server uchun to'liq, mustaqil compose. deploy.sh shu faylni ishga tushiradi.
+# 80/443 portlarni serverdagi nginx ushlab turadi; bu yerda faqat API
+# 127.0.0.1:${API_PORT} da ochiladi, Postgres va Redis tashqariga chiqmaydi.
+name: hushyor
+
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
+
+x-app: &app
+  image: hushyor-backend
+  env_file: ../.env
+  environment: &app-env
+    DATABASE_URL: postgresql+asyncpg://hushyor:${POSTGRES_PASSWORD:?}@db:5432/hushyor
+    REDIS_URL: redis://redis:6379/0
+  restart: unless-stopped
+  logging: *logging
+
 services:
-  caddy:
-    image: caddy:2-alpine
-    ports:
-      - "80:80"
-      - "443:443"
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: hushyor
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?}
+      POSTGRES_DB: hushyor
     volumes:
-      - ./Caddyfile:/etc/caddy/Caddyfile:ro
-      - caddy_data:/data
-      - caddy_config:/config
-    depends_on:
-      - api
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U hushyor"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    restart: unless-stopped
+    logging: *logging
+
+  redis:
+    image: redis:7-alpine
+    volumes:
+      - redisdata:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    restart: unless-stopped
+    logging: *logging
 
   api:
-    command: >
-      sh -c "alembic upgrade head &&
-             uvicorn app.main:app --host 0.0.0.0 --port 8000"
-    restart: unless-stopped
-    # prod'da Postgres/Redis portlari tashqariga ochilmaydi, dev compose'dagilar olib tashlanadi
-    ports: !override []
+    <<: *app
+    build: ../backend
+    # Port faqat 127.0.0.1 da: X-Forwarded-For'ni nginx yozadi, unga ishonsa bo'ladi.
+    command:
+      - sh
+      - -c
+      - alembic upgrade head && exec uvicorn app.main:app --host 0.0.0.0 --port 8000 --proxy-headers --forwarded-allow-ips='*'
+    ports:
+      - "127.0.0.1:${API_PORT:?}:8000"
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - import urllib.request; urllib.request.urlopen('http://localhost:8000/health')
+      interval: 5s
+      timeout: 5s
+      retries: 24
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
 
   worker:
-    restart: unless-stopped
+    <<: *app
+    command: arq app.workers.settings.WorkerSettings
+    healthcheck:
+      disable: true
+    depends_on:
+      api:
+        condition: service_healthy
 
+  # Webhook hali yozilmagan, bot polling rejimida. Bitta token bilan faqat bitta
+  # nusxa ishlashi mumkin: server ishlayotganda kompyuterdagi bot o'chiq bo'lsin.
   bot:
-    profiles: ["never"]  # prod'da bot webhook rejimida, alohida servis yo'q
+    <<: *app
+    command: python -m app.bot.polling
+    healthcheck:
+      disable: true
+    depends_on:
+      api:
+        condition: service_healthy
 
 volumes:
-  caddy_data:
-  caddy_config:
+  pgdata:
+  redisdata:

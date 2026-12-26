@@ -5,7 +5,6 @@ import android.view.accessibility.AccessibilityNodeInfo
 import org.json.JSONObject
 import java.time.Instant
 import java.time.LocalDate
-import java.time.ZoneId
 
 /**
  * Brauzerda ochilgan saytlar: manzil qatoridan faqat sayt nomi (domen)
@@ -131,13 +130,13 @@ object SiteTracker {
     /** Sinxronlash uchun: shu kunning saytlari (JSON). */
     @Synchronized
     fun snapshot(context: Context, date: LocalDate): List<JSONObject> {
-        val map = if (date == LocalDate.now()) {
+        val map = if (date == LocalDate.now(TASHKENT)) {
             load(context)
             sites.toMap()
         } else {
             parse(prefs(context).getString(date.toString(), null))
         }
-        val zone = ZoneId.systemDefault()
+        val zone = TASHKENT
         fun iso(ms: Long) = Instant.ofEpochMilli(ms).atZone(zone).toOffsetDateTime().toString()
         return map.entries
             .sortedByDescending { it.value.lastAt }
@@ -154,7 +153,7 @@ object SiteTracker {
     }
 
     private fun load(context: Context) {
-        val today = LocalDate.now()
+        val today = LocalDate.now(TASHKENT)
         if (day == today) return
         if (day != null) current = null
         day = today

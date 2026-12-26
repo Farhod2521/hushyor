@@ -407,6 +407,7 @@ Future<T?> showOptionsSheet<T>(
 }) => showModalBottomSheet<T>(
   context: context,
   useRootNavigator: true,
+  isScrollControlled: true,
   elevation: 0,
   backgroundColor: Colors.transparent,
   barrierColor: AppColors.ink.withValues(alpha: 0.4),
@@ -443,40 +444,48 @@ Future<T?> showOptionsSheet<T>(
             child: Text(title, style: AppTypography.h3),
           ),
           const SizedBox(height: AppSpacing.sm),
-          for (final o in options)
-            Pressable(
-              onTap: () => Navigator.of(ctx).pop(o.value),
-              selected: o.selected,
-              child: Padding(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: AppSpacing.xs,
-                  vertical: AppSpacing.md,
-                ),
-                child: Row(
-                  children: [
-                    if (o.leading != null) ...[
-                      o.leading!,
-                      const SizedBox(width: AppSpacing.md),
-                    ],
-                    Expanded(
-                      child: Text(
-                        o.label,
-                        style: AppTypography.body.copyWith(
-                          color: o.color ?? AppColors.ink,
-                          fontWeight: FontWeight.w500,
-                        ),
+          Flexible(
+            child: ListView(
+              shrinkWrap: true,
+              padding: EdgeInsets.zero,
+              children: [
+                for (final o in options)
+                  Pressable(
+                    onTap: () => Navigator.of(ctx).pop(o.value),
+                    selected: o.selected,
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: AppSpacing.xs,
+                        vertical: AppSpacing.md,
+                      ),
+                      child: Row(
+                        children: [
+                          if (o.leading != null) ...[
+                            o.leading!,
+                            const SizedBox(width: AppSpacing.md),
+                          ],
+                          Expanded(
+                            child: Text(
+                              o.label,
+                              style: AppTypography.body.copyWith(
+                                color: o.color ?? AppColors.ink,
+                                fontWeight: FontWeight.w500,
+                              ),
+                            ),
+                          ),
+                          if (o.selected)
+                            Icon(
+                              CupertinoIcons.checkmark_alt,
+                              color: AppColors.brandBlue,
+                              size: 22,
+                            ),
+                        ],
                       ),
                     ),
-                    if (o.selected)
-                      Icon(
-                        CupertinoIcons.checkmark_alt,
-                        color: AppColors.brandBlue,
-                        size: 22,
-                      ),
-                  ],
-                ),
-              ),
+                  ),
+              ],
             ),
+          ),
         ],
       ),
     ),

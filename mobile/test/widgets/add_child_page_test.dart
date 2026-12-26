@@ -18,7 +18,16 @@ class _Repo implements DashboardRepository {
       throw UnimplementedError();
 
   @override
-  Future<void> lockNow(String childId) async {}
+  Future<void> lockNow(String childId, {int? minutes}) async {}
+
+  @override
+  Future<void> unlock(String childId) async {}
+
+  @override
+  Future<List<TimeRequest>> timeRequests() async => const [];
+
+  @override
+  Future<void> decideRequest(String id, {required bool approve}) async {}
 }
 
 void main() {

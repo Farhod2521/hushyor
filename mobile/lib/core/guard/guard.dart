@@ -14,6 +14,7 @@ class GuardStatus {
     this.childName,
     this.childAvatar,
     this.batteryUnrestricted = true,
+    this.restriction,
   });
 
   final bool linked;
@@ -33,6 +34,38 @@ class GuardStatus {
 
   /// Batareya tejash ilovani fonda to'xtatmaydi (cheklov olib tashlangan).
   final bool batteryUnrestricted;
+
+  /// Hozir butun telefonga amal qilayotgan cheklov; null — yo'q.
+  final GuardRestriction? restriction;
+}
+
+/// Qulf ("lock") yoki kun tartibi ("sleep", "school", "family", "custom").
+class GuardRestriction {
+  const GuardRestriction({required this.kind, required this.until, this.title});
+
+  final String kind;
+  final String? title;
+  final DateTime until;
+
+  bool get isLock => kind == 'lock';
+}
+
+/// Shu telefondan yuborilgan "+vaqt" so'rovi.
+class GuardTimeRequest {
+  const GuardTimeRequest({
+    required this.minutes,
+    required this.status,
+    this.label,
+    this.approvedMinutes,
+  });
+
+  /// null — barcha ilovalar uchun.
+  final String? label;
+  final int minutes;
+  final int? approvedMinutes;
+
+  /// pending | approved | rejected | expired
+  final String status;
 }
 
 class TodayApp {
@@ -145,6 +178,7 @@ class Guard {
         await _channel.invokeMapMethod<String, Object?>('getStatus') ??
         const {};
     final last = (m['lastSyncAt'] as num?)?.toInt() ?? 0;
+    final r = m['restriction'] as Map<Object?, Object?>?;
     return GuardStatus(
       linked: m['linked'] == true,
       unlinked: m['unlinked'] == true,
@@ -155,8 +189,38 @@ class Guard {
       childName: m['childName'] as String?,
       childAvatar: m['childAvatar'] as String?,
       batteryUnrestricted: m['batteryUnrestricted'] != false,
+      restriction: r == null
+          ? null
+          : GuardRestriction(
+              kind: r['kind']! as String,
+              title: r['title'] as String?,
+              until: DateTime.fromMillisecondsSinceEpoch(
+                (r['until']! as num).toInt(),
+              ),
+            ),
     );
   }
+
+  /// "+vaqt" so'rovi; [packageName] null — barcha ilovalar uchun.
+  Future<void> requestExtraTime({required int minutes, String? packageName}) =>
+      _channel.invokeMethod('requestExtraTime', {
+        'package': packageName,
+        'minutes': minutes,
+      });
+
+  /// Bugungi so'rovlar, yangisi birinchi.
+  Future<List<GuardTimeRequest>> timeRequests() async => [
+    for (final raw
+        in await _channel.invokeListMethod<Object?>('getTimeRequests') ??
+            const <Object?>[])
+      if (raw is Map)
+        GuardTimeRequest(
+          label: raw['label'] as String?,
+          minutes: (raw['minutes'] as num).toInt(),
+          approvedMinutes: (raw['approvedMinutes'] as num?)?.toInt(),
+          status: raw['status'] as String,
+        ),
+  ];
 
   /// [all] bo'lsa bugun ochilmagan ilovalar ham qaytadi.
   Future<TodaySummary> todaySummary({bool all = false}) async {

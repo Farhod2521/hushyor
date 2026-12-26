@@ -76,8 +76,30 @@ class ApiAppsRepository implements AppsRepository {
     String childId,
     String packageName, {
     required bool blocked,
+  }) => _putRule(
+    childId,
+    packageName,
+    limit: _limits['$childId/$packageName'],
+    blocked: blocked,
+  );
+
+  @override
+  Future<void> setLimit(
+    String childId,
+    String packageName, {
+    required int? minutes,
+    required bool blocked,
   }) async {
-    final limit = _limits['$childId/$packageName'];
+    await _putRule(childId, packageName, limit: minutes, blocked: blocked);
+    _limits['$childId/$packageName'] = minutes;
+  }
+
+  Future<void> _putRule(
+    String childId,
+    String packageName, {
+    required int? limit,
+    required bool blocked,
+  }) async {
     final body = blocked
         ? {'mode': 'blocked', 'daily_limit_minutes': ?limit}
         : limit == null

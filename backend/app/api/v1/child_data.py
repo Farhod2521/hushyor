@@ -2,7 +2,7 @@
 (HUSHYOR.md §8.3). Ma'lumot farzandning barcha faol qurilmalaridan yig'iladi.
 """
 
-from datetime import UTC, date, datetime, timedelta, timezone
+from datetime import UTC, date, datetime, timedelta
 from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Query
@@ -19,18 +19,13 @@ from app.models.installed_app import InstalledApp
 from app.models.site_visit import SiteVisit
 from app.models.usage_daily import UsageDaily, UsageHourly
 from app.services.app_catalog import categorize
+from app.services.controls import active_lock, lock_child, today_local
 
 router = APIRouter(prefix="/children", tags=["child-data"])
 
 SESSION = Annotated[AsyncSession, Depends(get_session)]
 
-# O'zbekiston: UTC+5, yozgi vaqt yo'q.
-TASHKENT = timezone(timedelta(hours=5))
 CATEGORIES = ("social", "games", "video", "education", "other")
-
-
-def today_local() -> date:
-    return datetime.now(TASHKENT).date()
 
 
 async def _device_ids(session: AsyncSession, child_id: str) -> list[str]:
@@ -120,6 +115,8 @@ class DashboardOut(BaseModel):
     top_apps: list[TopAppOut]
     new_alerts: int
     device: DeviceStateOut | None
+    # "Hozir qulflash" faol bo'lsa, qachongacha.
+    locked_until: datetime | None = None
 
 
 @router.get("/{child_id}/dashboard", response_model=DashboardOut)
@@ -205,7 +202,9 @@ async def dashboard(
             os_version=latest.os_version,
         )
 
+    lock = await active_lock(session, child.id)
     return DashboardOut(
+        locked_until=lock.ends_at if lock else None,
         day=day.isoformat(),
         screen_time_seconds=total,
         limit_minutes=None,
@@ -353,6 +352,7 @@ async def put_rule(
         raise HTTPException(status_code=404, detail={
             "code": "APP_NOT_FOUND", "message": "Bu ilova farzand qurilmasida yo'q",
         })
+    await lock_child(session, child)
     rule = await session.scalar(
         select(AppRule).where(
             AppRule.child_id == child.id, AppRule.package_name == package_name

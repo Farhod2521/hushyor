@@ -19,6 +19,14 @@ String formatMinutesLong(int minutes) {
   return trf('{0} soat {1} daqiqa', [h, m]);
 }
 
+/// Toshkent soati: "07:05". Qoidalar Toshkent vaqtida ishlaydi, shuning uchun
+/// telefonning vaqt mintaqasi olinmaydi (UTC+5, yozgi vaqt yo'q).
+String formatClock(DateTime t) {
+  final l = t.toUtc().add(const Duration(hours: 5));
+  String two(int n) => n.toString().padLeft(2, '0');
+  return '${two(l.hour)}:${two(l.minute)}';
+}
+
 /// Android SDK raqamidan versiya nomi: 34 → "Android 14".
 String? androidVersionName(int? sdk) => switch (sdk) {
   null => null,

@@ -15,19 +15,30 @@ cp infra/.env.example .env
 make up
 
 # 3. Tekshirish
-curl http://localhost:8000/health
+curl http://localhost:9000/health
 ```
 
-- API: http://localhost:8000
-- OpenAPI hujjati: http://localhost:8000/docs
+- API: http://localhost:9000
+- OpenAPI hujjati: http://localhost:9000/docs
+
+## Serverga qo'yish
+
+Bir marta: repo'ni klon qiling va kompyuterdagi `.env.prod` faylini serverdagi loyiha papkasiga `.env` nomi bilan ko'chiring. Keyin har safar:
+
+```bash
+git pull && sudo bash deploy.sh
+```
+
+Skript konteynerlarni (api, worker, bot, db, redis) ko'taradi, baza nusxasini `backups/` ga oladi, nginx va SSL'ni sozlaydi. Bot bitta token bilan faqat bitta joyda ishlaydi: server ishlayotganda kompyuterdagi botni to'xtating.
+
+Loglar: `docker logs -f hushyor-api-1` (yoki `hushyor-bot-1`, `hushyor-worker-1`).
 
 ## Mobil ilova
 
 ```bash
 cd mobile
 flutter pub get
-flutter run --flavor parent -t lib/main_parent.dart --dart-define=API_BASE_URL=http://10.0.2.2:8000/api/v1
-flutter run --flavor child  -t lib/main_child.dart  --dart-define=API_BASE_URL=http://10.0.2.2:8000/api/v1
+flutter run --flavor parent -t lib/main_parent.dart --dart-define=API_BASE_URL=http://10.0.2.2:9000/api/v1
 ```
 
 ⚠️ Windows'da Flutter buyruqlarini `D:\...` yo'lidan ishga tushir (HUSHYOR.md §12.2).

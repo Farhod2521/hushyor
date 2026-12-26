@@ -11,7 +11,9 @@ import android.provider.Settings
 import io.flutter.plugin.common.BinaryMessenger
 import io.flutter.plugin.common.MethodCall
 import io.flutter.plugin.common.MethodChannel
+import org.json.JSONArray
 import java.time.LocalDate
+import java.time.ZonedDateTime
 import java.util.concurrent.Executors
 
 /** MethodChannel "uz.hushyor/guard" (HUSHYOR.md §11.9). */
@@ -117,6 +119,7 @@ class GuardChannel(private val context: Context, messenger: BinaryMessenger) :
                         "batteryUnrestricted" to ignoringBattery(),
                         "childName" to childName,
                         "childAvatar" to childAvatar,
+                        "restriction" to if (c.isLinked) restriction() else null,
                     ),
                 )
             }
@@ -124,6 +127,15 @@ class GuardChannel(private val context: Context, messenger: BinaryMessenger) :
                 val all = call.argument<Boolean>("all") == true
                 background(result) { todaySummary(all) }
             }
+            "requestExtraTime" -> {
+                val pkg = call.argument<String>("package")
+                val minutes = call.argument<Int>("minutes") ?: 30
+                background(result) {
+                    val api = DeviceApi.of(Credentials(context)) ?: error("not linked")
+                    api.requestExtraTime(pkg, minutes)
+                }
+            }
+            "getTimeRequests" -> background(result) { timeRequests() }
             else -> result.notImplemented()
         }
     }
@@ -140,7 +152,7 @@ class GuardChannel(private val context: Context, messenger: BinaryMessenger) :
         val inventory = AppInventory.list(context)
         val apps = inventory.associateBy { it.packageName }
         val launchers = AppInventory.launchers(context)
-        val today = LocalDate.now()
+        val today = LocalDate.now(TASHKENT)
         val usage = UsageCollector.collect(context, today, apps.keys, launchers)
         val yesterday = runCatching {
             UsageCollector.collect(context, today.minusDays(1), apps.keys, launchers)
@@ -150,6 +162,8 @@ class GuardChannel(private val context: Context, messenger: BinaryMessenger) :
             .filter { it.value > 0 }
             .minOfOrNull { it.key.first }
         val linked = Credentials(context).isLinked
+        val policy = PolicyStore.policy(context)
+        val now = ZonedDateTime.now()
         fun entry(pkg: String, sec: Long): Map<String, Any?> {
             val app = apps[pkg]
             val rule = if (linked) PolicyStore.ruleFor(context, pkg) else null
@@ -160,14 +174,20 @@ class GuardChannel(private val context: Context, messenger: BinaryMessenger) :
                 "launches" to (usage.launches[pkg] ?: 0),
                 "iconBase64" to AppInventory.iconBase64(app?.icon, 96),
                 "ruleMode" to rule?.mode,
-                "ruleLimitMinutes" to rule?.dailyLimitMinutes,
+                // Tasdiqlangan qo'shimcha vaqt bilan birga.
+                "ruleLimitMinutes" to
+                    (PolicyEngine.limitMinutes(policy, pkg, now) ?: rule?.dailyLimitMinutes),
             )
         }
         val used = usage.seconds.entries
             .sortedByDescending { it.value }
             .map { (pkg, sec) -> entry(pkg, sec) }
-        val rest = if (!all) emptyList() else inventory
+        // Limitli ilova bugun ochilmagan bo'lsa ham: qolgan vaqti ko'rinadi.
+        fun limited(pkg: String) =
+            linked && PolicyEngine.limitMinutes(policy, pkg, now) != null
+        val rest = inventory
             .filter { it.packageName !in usage.seconds && it.packageName !in launchers }
+            .filter { all || limited(it.packageName) }
             .map { entry(it.packageName, 0L) }
         return device + mapOf(
             "usageAccess" to true,
@@ -176,6 +196,44 @@ class GuardChannel(private val context: Context, messenger: BinaryMessenger) :
             "firstUseHour" to firstHour,
             "apps" to used + rest,
         )
+    }
+
+    /** Hozir butun telefonga amal qilayotgan cheklov: qulf yoki kun tartibi. */
+    private fun restriction(): Map<String, Any?>? {
+        val policy = PolicyStore.policy(context)
+        val now = ZonedDateTime.now()
+        PolicyEngine.lockedUntil(policy, now)?.let {
+            return mapOf("kind" to "lock", "until" to it.toInstant().toEpochMilli())
+        }
+        val active = PolicyEngine.activeSchedule(policy, now) ?: return null
+        return mapOf(
+            "kind" to active.schedule.kind,
+            "title" to active.schedule.title,
+            "until" to active.until.toInstant().toEpochMilli(),
+        )
+    }
+
+    /** Bugungi "+vaqt" so'rovlari va ularning holati. */
+    private fun timeRequests(): List<Map<String, Any?>> {
+        val api = DeviceApi.of(Credentials(context)) ?: return emptyList()
+        val rows = JSONArray(api.get("/device/time-requests", null) ?: "[]")
+        val pm = context.packageManager
+        return (0 until rows.length()).map { i ->
+            val r = rows.getJSONObject(i)
+            val pkg = if (r.isNull("package_name")) null else r.getString("package_name")
+            mapOf(
+                "package" to pkg,
+                "label" to pkg?.let {
+                    runCatching {
+                        pm.getApplicationLabel(pm.getApplicationInfo(it, 0)).toString()
+                    }.getOrDefault(it)
+                },
+                "minutes" to r.getInt("minutes"),
+                "status" to r.getString("status"),
+                "approvedMinutes" to
+                    if (r.isNull("approved_minutes")) null else r.getInt("approved_minutes"),
+            )
+        }
     }
 
     /** Qurilma: ishlab chiqaruvchi, model, Android SDK va batareya foizi. */
@@ -200,8 +258,10 @@ class GuardChannel(private val context: Context, messenger: BinaryMessenger) :
     private fun background(result: MethodChannel.Result, block: () -> Any?) {
         io.execute {
             try {
-                val value = block()
+                val value = block().let { if (it is Unit) null else it }
                 main.post { result.success(value) }
+            } catch (e: DeviceApi.HttpError) {
+                main.post { result.error(e.error ?: "HTTP_${e.code}", e.message, null) }
             } catch (e: Exception) {
                 main.post { result.error("FAILED", e.message, null) }
             }

@@ -19,8 +19,11 @@ from app.models.app_rule import AppRule
 from app.models.child import Child
 from app.models.device import Device
 from app.models.installed_app import InstalledApp
+from app.models.schedule import Schedule
 from app.models.site_visit import SiteVisit
+from app.models.time_request import TimeRequest
 from app.models.usage_daily import UsageDaily, UsageHourly
+from app.services import controls
 from app.services.app_catalog import categorize, looks_like_gambling
 from app.services.pairing_store import PairingStore
 
@@ -363,12 +366,33 @@ class PolicyChild(BaseModel):
     avatar: str
 
 
+class PolicySchedule(BaseModel):
+    kind: str
+    title: str
+    start: str
+    end: str
+    days: int
+    allowed_packages: list[str]
+
+
+class PolicyOverride(BaseModel):
+    kind: str
+    package: str | None = None
+    minutes: int | None = None
+    starts_at: datetime
+    ends_at: datetime
+
+
 class PolicyOut(BaseModel):
     version: int
     timezone: str = "Asia/Tashkent"
     # Farzand telefonidagi bosh sahifa uchun: ota-ona qo'ygan ism va avatar.
     child: PolicyChild | None = None
     apps: list[PolicyApp]
+    schedules: list[PolicySchedule] = []
+    # Tasdiqlangan qo'shimcha vaqt va "hozir qulflash". Muddati tugaganini
+    # qurilma `ends_at` bo'yicha o'zi aniqlaydi (internet bo'lmasa ham).
+    overrides: list[PolicyOverride] = []
 
 
 @router.get("/device/policy", response_model=PolicyOut)
@@ -384,13 +408,17 @@ async def get_policy(
         raise HTTPException(status_code=404, detail={
             "code": "CHILD_NOT_FOUND", "message": "Farzand topilmadi",
         })
-    # "c" — javobga farzand ma'lumoti qo'shilgan; eski nusxalar qayta olinadi.
-    etag = f'"c{child.policy_version}"'
+    # "d" — javobga jadval va override'lar qo'shilgan; eski nusxalar qayta olinadi.
+    etag = f'"d{child.policy_version}"'
     if if_none_match == etag:
         return Response(status_code=304, headers={"ETag": etag})
     rules = await session.scalars(
         select(AppRule).where(AppRule.child_id == child.id, AppRule.mode != "allowed")
     )
+    schedules = await session.scalars(
+        select(Schedule).where(Schedule.child_id == child.id, Schedule.enabled.is_(True))
+    )
+    overrides = await controls.active_overrides(session, child.id)
     response.headers["ETag"] = etag
     return PolicyOut(
         version=child.policy_version,
@@ -404,4 +432,118 @@ async def get_policy(
             )
             for r in rules
         ],
+        schedules=[
+            PolicySchedule(
+                kind=s.kind,
+                title=s.title,
+                start=s.start_local.strftime("%H:%M"),
+                end=s.end_local.strftime("%H:%M"),
+                days=s.days,
+                allowed_packages=s.allowed_packages,
+            )
+            for s in schedules
+        ],
+        overrides=[
+            PolicyOverride(
+                kind=o.kind,
+                package=o.package_name,
+                minutes=o.minutes,
+                starts_at=o.starts_at,
+                ends_at=o.ends_at,
+            )
+            for o in overrides
+        ],
     )
+
+
+# --- Qo'shimcha vaqt so'rovi (§8.5) -----------------------------------------------
+
+
+class TimeRequestIn(BaseModel):
+    package_name: str | None = Field(default=None, min_length=1, max_length=128)
+    minutes: int = Field(ge=5, le=120)
+
+
+class DeviceTimeRequestOut(BaseModel):
+    id: str
+    package_name: str | None
+    minutes: int
+    status: str
+    approved_minutes: int | None
+    created_at: datetime
+
+
+def _request_out(r: TimeRequest) -> DeviceTimeRequestOut:
+    return DeviceTimeRequestOut(
+        id=r.id,
+        package_name=r.package_name,
+        minutes=r.minutes,
+        status=controls.effective_status(r),
+        approved_minutes=r.approved_minutes,
+        created_at=r.created_at,
+    )
+
+
+@router.post("/device/time-requests", response_model=DeviceTimeRequestOut, status_code=201)
+async def create_time_request(
+    body: TimeRequestIn, device: CurrentDevice, session: SESSION
+) -> DeviceTimeRequestOut:
+    """"+vaqt" so'rovi. Shu ilova uchun kutilayotgan so'rov bo'lsa, o'sha qaytadi."""
+    child = await session.get(Child, device.child_id, with_for_update=True)
+    if child is None or child.deleted_at is not None:
+        raise HTTPException(status_code=404, detail={
+            "code": "CHILD_NOT_FOUND", "message": "Farzand topilmadi",
+        })
+    if body.package_name is not None:
+        app = await session.scalar(
+            select(InstalledApp.id).where(
+                InstalledApp.device_id == device.id,
+                InstalledApp.package_name == body.package_name,
+            )
+        )
+        if app is None:
+            raise HTTPException(status_code=404, detail={
+                "code": "APP_NOT_FOUND", "message": "Bu ilova qurilmada yo'q",
+            })
+        mode = await session.scalar(
+            select(AppRule.mode).where(
+                AppRule.child_id == child.id, AppRule.package_name == body.package_name
+            )
+        )
+        if mode == "blocked":
+            raise HTTPException(status_code=409, detail={
+                "code": "APP_BLOCKED", "message": "Bu ilova butunlay bloklangan",
+            })
+    pending = await controls.pending_requests(session, [child.id])
+    for existing in pending:
+        if existing.package_name == body.package_name:
+            return _request_out(existing)
+    req = TimeRequest(
+        id=str(uuid7()),
+        child_id=child.id,
+        device_id=device.id,
+        package_name=body.package_name,
+        minutes=body.minutes,
+        status="pending",
+        created_at=datetime.now(UTC),
+    )
+    session.add(req)
+    await session.commit()
+    return _request_out(req)
+
+
+@router.get("/device/time-requests", response_model=list[DeviceTimeRequestOut])
+async def list_time_requests(
+    device: CurrentDevice, session: SESSION
+) -> list[DeviceTimeRequestOut]:
+    """Shu farzandning bugungi so'rovlari, yangisi birinchi."""
+    rows = await session.scalars(
+        select(TimeRequest)
+        .where(
+            TimeRequest.child_id == device.child_id,
+            TimeRequest.created_at >= controls.day_start(controls.today_local()),
+        )
+        .order_by(TimeRequest.created_at.desc())
+        .limit(20)
+    )
+    return [_request_out(r) for r in rows]

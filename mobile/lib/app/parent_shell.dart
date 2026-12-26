@@ -149,7 +149,6 @@ class _ParentShellState extends State<ParentShell> with WidgetsBindingObserver {
                               : DashboardPage(
                                   parentName: _parentName,
                                   onOpenSettings: () => _go(3),
-                                  onOpenApps: () => _go(1),
                                 ),
                         ),
                         ValueListenableBuilder<bool>(

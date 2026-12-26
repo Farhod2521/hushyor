@@ -22,6 +22,7 @@ import 'package:hushyor/core/widgets/pressable.dart';
 import 'package:hushyor/features/apps/presentation/apps_tab.dart';
 import 'package:hushyor/features/dashboard/presentation/dashboard_page.dart';
 import 'package:hushyor/features/dashboard/presentation/widgets/app_icon.dart';
+import 'package:hushyor/features/link/more_time_card.dart';
 
 /// Bu telefon farzand qurilmasi sifatida ulanganmi. Bosh sahifa shunga
 /// qarab farzand ekranini yoki ota-ona ekranini ko'rsatadi.
@@ -61,6 +62,7 @@ class _MyUsagePageState extends State<MyUsagePage> with WidgetsBindingObserver {
 
   TodaySummary? _today;
   GuardStatus? _status;
+  List<GuardTimeRequest> _requests = const [];
   bool _failed = false;
   Timer? _timer;
 
@@ -104,8 +106,19 @@ class _MyUsagePageState extends State<MyUsagePage> with WidgetsBindingObserver {
         _guardPrompted = true;
         unawaited(_promptGuard());
       }
+      if (status.linked) await _loadRequests();
     } on PlatformException {
       if (mounted) setState(() => _failed = true);
+    }
+  }
+
+  /// Internet bo'lmasa oldingi ro'yxat qoladi.
+  Future<void> _loadRequests() async {
+    try {
+      final requests = await _guard.timeRequests();
+      if (mounted) setState(() => _requests = requests);
+    } on PlatformException {
+      return;
     }
   }
 
@@ -201,6 +214,17 @@ class _MyUsagePageState extends State<MyUsagePage> with WidgetsBindingObserver {
               ),
               const SizedBox(height: AppSpacing.md),
             ],
+            if (status?.restriction case final r?) ...[
+              RestrictionCard(restriction: r),
+              const SizedBox(height: AppSpacing.md),
+            ],
+            if (status != null && status.linked)
+              MoreTimeCard(
+                apps: today?.apps ?? const [],
+                requests: _requests,
+                scheduleActive: status.restriction?.isLock == false,
+                onSent: _loadRequests,
+              ),
             OwnPhoneOverview(
               name: name,
               avatar: status?.childAvatar,

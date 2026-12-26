@@ -12,11 +12,14 @@ import 'package:hushyor/features/dashboard/data/api_dashboard_repository.dart';
 import 'package:hushyor/features/dashboard/domain/dashboard.dart';
 import 'package:hushyor/features/onboarding/presentation/splash_page.dart';
 import 'package:hushyor/features/onboarding/presentation/welcome_page.dart';
+import 'package:hushyor/features/schedules/data/api_schedules_repository.dart';
+import 'package:hushyor/features/schedules/domain/schedule.dart';
 
 GoRouter buildParentRouter(ApiClient apiClient) {
   final authRepo = AuthRepository(apiClient);
   final DashboardRepository dashboardRepo = ApiDashboardRepository(apiClient);
   final AppsRepository appsRepo = ApiAppsRepository(apiClient);
+  final SchedulesRepository schedulesRepo = ApiSchedulesRepository(apiClient);
 
   return GoRouter(
     initialLocation: '/splash',
@@ -56,6 +59,7 @@ GoRouter buildParentRouter(ApiClient apiClient) {
             RepositoryProvider<ApiClient>.value(value: apiClient),
             RepositoryProvider<DashboardRepository>.value(value: dashboardRepo),
             RepositoryProvider<AppsRepository>.value(value: appsRepo),
+            RepositoryProvider<SchedulesRepository>.value(value: schedulesRepo),
           ],
           child: const ParentShell(),
         ),

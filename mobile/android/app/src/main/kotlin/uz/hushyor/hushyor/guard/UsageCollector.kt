@@ -80,7 +80,7 @@ object UsageCollector {
         day: LocalDate,
         tracked: Set<String>,
         ignored: Set<String>,
-        zone: ZoneId = ZoneId.systemDefault(),
+        zone: ZoneId = TASHKENT,
     ): DayUsage {
         val dayStart = day.atStartOfDay(zone).toInstant().toEpochMilli()
         val dayEnd = minOf(

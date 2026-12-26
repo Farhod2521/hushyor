@@ -31,6 +31,7 @@ class DashboardLoaded extends DashboardState {
     required this.summary,
     this.summaries = const {},
     this.summaryLoading = false,
+    this.requests = const [],
   });
 
   final List<ChildProfile> children;
@@ -41,12 +42,16 @@ class DashboardLoaded extends DashboardState {
   final Map<String, DashboardSummary> summaries;
   final bool summaryLoading;
 
+  /// Farzandlarning javob kutayotgan "+vaqt" so'rovlari.
+  final List<TimeRequest> requests;
+
   ChildProfile get selected => children.firstWhere((c) => c.id == selectedId);
 
   DashboardLoaded copyWith({
     String? selectedId,
     DashboardSummary? summary,
     bool? summaryLoading,
+    List<TimeRequest>? requests,
   }) => DashboardLoaded(
     children: children,
     selectedId: selectedId ?? this.selectedId,
@@ -55,6 +60,7 @@ class DashboardLoaded extends DashboardState {
         ? summaries
         : {...summaries, selectedId ?? this.selectedId: summary},
     summaryLoading: summaryLoading ?? this.summaryLoading,
+    requests: requests ?? this.requests,
   );
 
   @override
@@ -64,6 +70,7 @@ class DashboardLoaded extends DashboardState {
     summary,
     summaries,
     summaryLoading,
+    requests,
   ];
 }
 
@@ -89,6 +96,7 @@ class DashboardCubit extends Cubit<DashboardState> {
       final selectedId = keep ? previous.selectedId : children.first.id;
       // Har bir farzandning bugungi holati parallel yuklanadi.
       final list = await Future.wait(children.map((c) => _repo.summary(c.id)));
+      final requests = await _requests(previous);
       final summaries = {for (final (i, c) in children.indexed) c.id: list[i]};
       emit(
         DashboardLoaded(
@@ -96,6 +104,7 @@ class DashboardCubit extends Cubit<DashboardState> {
           selectedId: selectedId,
           summary: summaries[selectedId]!,
           summaries: summaries,
+          requests: requests,
         ),
       );
     } on Exception {
@@ -123,14 +132,56 @@ class DashboardCubit extends Cubit<DashboardState> {
     }
   }
 
-  Future<LockResult> lockNow() async {
+  /// So'rovlar yuklanmasa ham bosh sahifa ochiladi: oldingilari qoladi.
+  Future<List<TimeRequest>> _requests(DashboardState previous) async {
+    try {
+      return await _repo.timeRequests();
+    } on Exception {
+      return previous is DashboardLoaded ? previous.requests : const [];
+    }
+  }
+
+  /// [childId] berilmasa — tanlangan farzand.
+  Future<LockResult> lockNow({String? childId, int? minutes}) =>
+      _command(childId, (id) => _repo.lockNow(id, minutes: minutes));
+
+  Future<LockResult> unlock(String childId) => _command(childId, _repo.unlock);
+
+  Future<LockResult> _command(
+    String? childId,
+    Future<void> Function(String id) send,
+  ) async {
     final s = state;
     if (s is! DashboardLoaded) return LockResult.failed;
     try {
-      await _repo.lockNow(s.selectedId);
-      return LockResult.sent;
+      await send(childId ?? s.selectedId);
     } on Exception {
       return LockResult.failed;
     }
+    await load();
+    return LockResult.sent;
+  }
+
+  Future<bool> decideRequest(String id, {required bool approve}) async {
+    var ok = true;
+    try {
+      await _repo.decideRequest(id, approve: approve);
+    } on Exception {
+      ok = false;
+    }
+    final s = state;
+    if (ok && s is DashboardLoaded) {
+      emit(
+        s.copyWith(
+          requests: [
+            for (final r in s.requests)
+              if (r.id != id) r,
+          ],
+        ),
+      );
+    }
+    // Xato bo'lsa ham: so'rov eskirgan yoki boshqa telefonda hal qilingan.
+    await load();
+    return ok;
   }
 }

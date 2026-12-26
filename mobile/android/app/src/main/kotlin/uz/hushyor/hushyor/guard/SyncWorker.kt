@@ -144,8 +144,8 @@ class SyncWorker(context: Context, params: WorkerParameters) :
         if (sendApps || withIcons) lastAppsAt = now
 
         // Brauzerda ochilgan saytlar (faqat domenlar).
-        val siteDays = if (full) listOf(LocalDate.now().minusDays(1), LocalDate.now())
-        else listOf(LocalDate.now())
+        val siteDays = if (full) listOf(LocalDate.now(TASHKENT).minusDays(1), LocalDate.now(TASHKENT))
+        else listOf(LocalDate.now(TASHKENT))
         for (day in siteDays) {
             val items = SiteTracker.snapshot(context, day)
             if (items.isEmpty()) continue
@@ -158,7 +158,7 @@ class SyncWorker(context: Context, params: WorkerParameters) :
         if (!hasUsage) return
         val tracked = apps.map { it.packageName }.toSet()
         val ignored = AppInventory.launchers(context)
-        val today = LocalDate.now()
+        val today = LocalDate.now(TASHKENT)
         val days = if (full) listOf(today.minusDays(1), today) else listOf(today)
         for (day in days) {
             val usage = UsageCollector.collect(context, day, tracked, ignored)

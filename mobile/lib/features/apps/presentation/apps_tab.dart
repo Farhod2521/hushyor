@@ -720,17 +720,45 @@ Future<void> showAppActions(BuildContext context, AppRule app) async {
     case 'toggle':
       await toggleAppBlocked(context, app);
     case 'limit':
-      await showSoonSheet(
-        context,
-        icon: CupertinoIcons.timer,
-        title: 'Kunlik limit'.tr,
-        text: trf(
-          '{0} uchun kuniga qancha vaqt ruxsat berishni '
-          'tanlaysiz.',
-          [app.name],
-        ),
-      );
+      await _pickLimit(context, app);
   }
+}
+
+/// Kunlik limitni tanlash; 0 — cheklovsiz.
+Future<void> _pickLimit(BuildContext context, AppRule app) async {
+  final current = app.limitMinutes;
+  final minutes = await showOptionsSheet<int>(
+    context,
+    title: trf('{0} · kunlik limit', [app.name]),
+    options: [
+      SheetOption(value: 0, label: 'Cheklovsiz'.tr, selected: current == null),
+      for (final m in const [15, 30, 45, 60, 90, 120, 180, 240])
+        SheetOption(
+          value: m,
+          label: formatMinutesLong(m),
+          selected: current == m,
+        ),
+    ],
+  );
+  if (minutes == null || !context.mounted) return;
+  final messenger = ScaffoldMessenger.of(context);
+  final ok = await context.read<AppsCubit>().setLimit(
+    app.packageName,
+    minutes: minutes == 0 ? null : minutes,
+  );
+  messenger
+    ..hideCurrentSnackBar()
+    ..showSnackBar(
+      SnackBar(
+        content: Text(
+          !ok
+              ? 'O‘zgarishni saqlab bo‘lmadi'.tr
+              : minutes == 0
+              ? trf('{0}: limit olib tashlandi', [app.name])
+              : trf('{0}: kuniga {1}', [app.name, formatMinutesLong(minutes)]),
+        ),
+      ),
+    );
 }
 
 Future<void> toggleAppBlocked(BuildContext context, AppRule app) async {

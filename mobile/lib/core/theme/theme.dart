@@ -1,4 +1,5 @@
 // Mavzu yig'ilmasi (HUSHYOR.md §13): "Soft Bento", yorug' va qorong'i.
+import 'package:flutter/cupertino.dart' show CupertinoPageTransitionsBuilder;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 

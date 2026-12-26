@@ -48,25 +48,59 @@ class AppsCubit extends Cubit<AppsState> {
     }
   }
 
+  Future<bool> setBlocked(String packageName, {required bool blocked}) =>
+      _change(
+        packageName,
+        (a) => a.copyWith(blocked: blocked),
+        (a, childId) =>
+            _repo.setBlocked(childId, packageName, blocked: blocked),
+      );
+
+  Future<bool> setLimit(String packageName, {required int? minutes}) => _change(
+    packageName,
+    (a) => a.withLimit(minutes),
+    (a, childId) => _repo.setLimit(
+      childId,
+      packageName,
+      minutes: minutes,
+      blocked: a.blocked,
+    ),
+  );
+
   /// Ekranda darhol o'zgaradi, xato bo'lsa ortga qaytadi.
-  Future<bool> setBlocked(String packageName, {required bool blocked}) async {
+  Future<bool> _change(
+    String packageName,
+    AppRule Function(AppRule) update,
+    Future<void> Function(AppRule app, String childId) send,
+  ) async {
     final s = state;
     if (s is! AppsLoaded) return false;
-    List<AppRule> withBlocked({required bool b}) => [
-      for (final a in s.overview.apps)
-        a.packageName == packageName ? a.copyWith(blocked: b) : a,
-    ];
-    emit(
-      AppsLoaded(
-        childId: s.childId,
-        overview: s.overview.copyWith(apps: withBlocked(b: blocked)),
-      ),
-    );
+    final app = s.overview.apps
+        .where((a) => a.packageName == packageName)
+        .firstOrNull;
+    if (app == null) return false;
+    void put(AppRule rule) {
+      final now = state;
+      if (isClosed || now is! AppsLoaded) return;
+      emit(
+        AppsLoaded(
+          childId: now.childId,
+          overview: now.overview.copyWith(
+            apps: [
+              for (final a in now.overview.apps)
+                if (a.packageName == packageName) rule else a,
+            ],
+          ),
+        ),
+      );
+    }
+
+    put(update(app));
     try {
-      await _repo.setBlocked(s.childId, packageName, blocked: blocked);
+      await send(app, s.childId);
       return true;
     } on Exception {
-      emit(s);
+      put(app);
       return false;
     }
   }

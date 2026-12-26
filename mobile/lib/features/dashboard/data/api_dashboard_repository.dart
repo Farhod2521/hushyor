@@ -100,13 +100,52 @@ class ApiDashboardRepository implements DashboardRepository {
       launches: (j['launches'] as num?)?.toInt() ?? 0,
       firstUseHour: (j['first_use_hour'] as num?)?.toInt(),
       guardOn: device == null || device['accessibility'] == true,
+      lockedUntil: DateTime.tryParse(j['locked_until'] as String? ?? ''),
     );
   }
 
   @override
-  Future<void> lockNow(String childId) async {
-    // TODO(M4): POST /children/{id}/commands backend'da hali yo'q.
-    throw ApiError(code: 'NOT_IMPLEMENTED');
+  Future<void> lockNow(String childId, {int? minutes}) => _post(
+    '/children/$childId/commands',
+    {'type': 'lock_now', 'minutes': ?minutes},
+  );
+
+  @override
+  Future<void> unlock(String childId) =>
+      _post('/children/$childId/commands', {'type': 'unlock'});
+
+  @override
+  Future<List<TimeRequest>> timeRequests() async {
+    try {
+      final resp = await _api.dio.get<List<dynamic>>('/time-requests');
+      return [
+        for (final raw in resp.data!)
+          (raw as Map<String, dynamic>).let(
+            (r) => TimeRequest(
+              id: r['id'] as String,
+              childId: r['child_id'] as String,
+              childName: r['child_name'] as String,
+              minutes: (r['minutes'] as num).toInt(),
+              appLabel: r['app_label'] as String?,
+              iconBase64: r['icon_base64'] as String?,
+            ),
+          ),
+      ];
+    } on DioException catch (e) {
+      throw ApiClient.fromDio(e);
+    }
+  }
+
+  @override
+  Future<void> decideRequest(String requestId, {required bool approve}) =>
+      _post('/time-requests/$requestId/${approve ? 'approve' : 'reject'}', {});
+
+  Future<void> _post(String path, Map<String, Object?> body) async {
+    try {
+      await _api.dio.post<void>(path, data: body);
+    } on DioException catch (e) {
+      throw ApiClient.fromDio(e);
+    }
   }
 }
 

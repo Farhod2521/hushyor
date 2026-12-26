@@ -62,3 +62,6 @@ infra/pgdata/
 
 # Blocklist data fayllari (yig'iladi, commit qilinmaydi)
 backend/data/
+
+# deploy.sh baza nusxalari
+/backups/

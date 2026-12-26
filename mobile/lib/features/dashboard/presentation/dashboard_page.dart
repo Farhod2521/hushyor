@@ -26,31 +26,32 @@ import 'package:hushyor/core/widgets/h_sheet.dart';
 import 'package:hushyor/core/widgets/home_top_bar.dart';
 import 'package:hushyor/core/widgets/icon_badge.dart';
 import 'package:hushyor/core/widgets/pressable.dart';
+import 'package:hushyor/core/widgets/pushed_page.dart';
 import 'package:hushyor/core/widgets/soft_background.dart';
 import 'package:hushyor/core/widgets/stat_ring.dart';
 import 'package:hushyor/features/apps/domain/app_rule.dart';
 import 'package:hushyor/features/apps/presentation/apps_cubit.dart';
 import 'package:hushyor/features/apps/presentation/apps_page.dart';
 import 'package:hushyor/features/apps/presentation/apps_tab.dart';
+import 'package:hushyor/features/apps/presentation/child_apps_page.dart';
 import 'package:hushyor/features/children/presentation/add_child_flow.dart';
 import 'package:hushyor/features/dashboard/domain/dashboard.dart';
 import 'package:hushyor/features/dashboard/presentation/dashboard_cubit.dart';
 import 'package:hushyor/features/dashboard/presentation/widgets/app_icon.dart';
+import 'package:hushyor/features/dashboard/presentation/widgets/control_cards.dart';
 import 'package:hushyor/features/dashboard/presentation/widgets/icon_accent.dart';
+import 'package:hushyor/features/schedules/domain/schedule.dart';
+import 'package:hushyor/features/schedules/presentation/schedules_page.dart';
 
 class DashboardPage extends StatefulWidget {
   const DashboardPage({
     required this.parentName,
     required this.onOpenSettings,
-    required this.onOpenApps,
     super.key,
   });
 
   final String? parentName;
   final VoidCallback onOpenSettings;
-
-  /// Pastki menyudagi "Ilovalar" bo'limini ochadi.
-  final VoidCallback onOpenApps;
 
   @override
   State<DashboardPage> createState() => _DashboardPageState();
@@ -104,18 +105,19 @@ class _DashboardPageState extends State<DashboardPage>
     final cubit = context.read<DashboardCubit>();
     // Yangi sahifa ildiz navigatorda ochiladi: kerakli provider'lar uzatiladi.
     final appsRepo = context.read<AppsRepository>();
+    final schedulesRepo = context.read<SchedulesRepository>();
     unawaited(cubit.selectChild(c.id));
     unawaited(
       Navigator.of(context).push(
         MaterialPageRoute<void>(
-          builder: (_) => RepositoryProvider.value(
-            value: appsRepo,
+          builder: (_) => MultiRepositoryProvider(
+            providers: [
+              RepositoryProvider.value(value: appsRepo),
+              RepositoryProvider.value(value: schedulesRepo),
+            ],
             child: BlocProvider.value(
               value: cubit,
-              child: ChildDetailPage(
-                childId: c.id,
-                onOpenApps: widget.onOpenApps,
-              ),
+              child: ChildDetailPage(childId: c.id),
             ),
           ),
         ),
@@ -232,6 +234,7 @@ class _DashboardPageState extends State<DashboardPage>
             ),
           ),
           const SizedBox(height: AppSpacing.xl),
+          const TimeRequestsSection(),
           Reveal(
             order: 4,
             child: _ChildrenHeader(onAdd: () => startAddChild(context)),
@@ -1291,64 +1294,46 @@ class _InfoCard extends StatelessWidget {
 }
 
 /// Sahifa tepasidagi "<" va sarlavha.
-class _BackBar extends StatelessWidget {
-  const _BackBar({required this.title});
-
-  final String title;
-
-  @override
-  Widget build(BuildContext context) {
-    return Row(
-      children: [
-        Pressable(
-          onTap: () => Navigator.of(context).maybePop(),
-          scale: 0.9,
-          semanticLabel: 'Orqaga'.tr,
-          child: const SizedBox.square(
-            dimension: 44,
-            child: Icon(CupertinoIcons.chevron_left, size: 26),
-          ),
-        ),
-        const SizedBox(width: AppSpacing.xs),
-        Expanded(
-          child: Text(
-            title,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: AppTypography.h2.copyWith(fontWeight: FontWeight.w800),
-          ),
-        ),
-      ],
-    );
-  }
-}
-
-EdgeInsets _pushedPadding(BuildContext context) => EdgeInsets.fromLTRB(
-  AppSpacing.lg,
-  MediaQuery.viewPaddingOf(context).top + AppSpacing.sm,
-  AppSpacing.lg,
-  MediaQuery.viewPaddingOf(context).bottom + AppSpacing.xl,
-);
-
 /// Farzand sahifasi: profil, bugungi ekran vaqti, ko'rsatkichlar, ilovalar
 /// va tezkor amallar.
 class ChildDetailPage extends StatelessWidget {
-  const ChildDetailPage({
-    required this.childId,
-    required this.onOpenApps,
-    super.key,
-  });
+  const ChildDetailPage({required this.childId, super.key});
 
   final String childId;
-  final VoidCallback onOpenApps;
+
+  /// Farzandning barcha ilovalari: bloklash va limitlar.
+  void _openApps(BuildContext context) {
+    final cubit = context.read<AppsCubit>();
+    unawaited(
+      Navigator.of(context).push(
+        MaterialPageRoute<void>(
+          builder: (_) => BlocProvider.value(
+            value: cubit,
+            child: ChildAppsPage(childId: childId),
+          ),
+        ),
+      ),
+    );
+  }
+
+  void _openSchedules(BuildContext context) {
+    final repo = context.read<SchedulesRepository>();
+    final apps = context.read<AppsCubit>().state;
+    unawaited(
+      Navigator.of(context).push(
+        MaterialPageRoute<void>(
+          builder: (_) => SchedulesPage(
+            childId: childId,
+            repo: repo,
+            apps: apps is AppsLoaded ? apps.overview.apps : const [],
+          ),
+        ),
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
-    void openApps() {
-      Navigator.of(context).pop();
-      onOpenApps();
-    }
-
     return BlocProvider(
       create: (ctx) => AppsCubit(ctx.read<AppsRepository>())..load(childId),
       // Bosh sahifa ma'lumoti yangilanganda (har daqiqada) ilovalar ham.
@@ -1385,7 +1370,7 @@ class ChildDetailPage extends StatelessWidget {
                     physics: const AlwaysScrollableScrollPhysics(
                       parent: BouncingScrollPhysics(),
                     ),
-                    padding: _pushedPadding(context),
+                    padding: pushedPadding(context),
                     children: [
                       _DetailTopBar(
                         title: 'Farzandim'.tr,
@@ -1414,6 +1399,7 @@ class ChildDetailPage extends StatelessWidget {
                           ),
                         )
                       else ...[
+                        TimeRequestsSection(childId: childId),
                         if (!s.guardOn) ...[
                           const Reveal(order: 1, child: _GuardOffCard()),
                           const SizedBox(height: AppSpacing.md),
@@ -1425,30 +1411,23 @@ class ChildDetailPage extends StatelessWidget {
                           child: _ChildSections(
                             childId: childId,
                             apps: s.topApps,
-                            onOpenApps: openApps,
+                            onOpenApps: () => _openApps(context),
                           ),
                         ),
                         const SizedBox(height: AppSpacing.md),
                         Reveal(
                           order: 4,
-                          child: _ChildActions(onOpenApps: openApps),
+                          child: _ChildActions(
+                            onOpenApps: () => _openApps(context),
+                            onOpenSchedules: () => _openSchedules(context),
+                          ),
                         ),
                         const SizedBox(height: AppSpacing.lg),
                         Reveal(
                           order: 5,
-                          child: HButton(
-                            label: 'Telefonni hozir qulflash'.tr,
-                            icon: CupertinoIcons.lock,
-                            onPressed: () => showSoonSheet(
-                              context,
-                              icon: CupertinoIcons.lock_fill,
-                              title: 'Telefonni qulflash'.tr,
-                              text:
-                                  'Bir bosishda farzandingiz telefoni '
-                                          'qulflanadi — dars yoki uyqu vaqtida '
-                                          'qulay.'
-                                      .tr,
-                            ),
+                          child: LockSection(
+                            childId: childId,
+                            until: s.lockedUntil,
                           ),
                         ),
                       ],
@@ -3021,47 +3000,51 @@ class _GuardOffCard extends StatelessWidget {
 
 /// Tezkor amallar: Bloklash, Limitlar, Kun tartibi, Joylashuv.
 class _ChildActions extends StatelessWidget {
-  const _ChildActions({required this.onOpenApps});
+  const _ChildActions({
+    required this.onOpenApps,
+    required this.onOpenSchedules,
+  });
 
   final VoidCallback onOpenApps;
+  final VoidCallback onOpenSchedules;
 
   @override
   Widget build(BuildContext context) {
     final items = [
-      (CupertinoIcons.nosign, AppColors.crimson, 'Bloklash'.tr, null),
+      (CupertinoIcons.nosign, AppColors.crimson, 'Bloklash'.tr, onOpenApps),
       (
         CupertinoIcons.slider_horizontal_3,
         AppColors.brandBlue,
         'Limitlar'.tr,
-        null,
+        onOpenApps,
       ),
       (
         CupertinoIcons.calendar,
         const Color(0xFF7C5CF2),
         'Kun tartibi'.tr,
-        'Uyqu, dars va oila vaqtida telefon o‘zi cheklanadi.'.tr,
+        onOpenSchedules,
       ),
       (
         CupertinoIcons.location_solid,
         AppColors.green,
         'Joylashuv'.tr,
-        'Farzandingiz qayerdaligini xaritada ko‘rasiz.'.tr,
+        () => unawaited(
+          showSoonSheet(
+            context,
+            icon: CupertinoIcons.location_solid,
+            title: 'Joylashuv'.tr,
+            text: 'Farzandingiz qayerdaligini xaritada ko‘rasiz.'.tr,
+          ),
+        ),
       ),
     ];
     return Row(
       children: [
-        for (final (i, (icon, color, label, soon)) in items.indexed) ...[
+        for (final (i, (icon, color, label, onTap)) in items.indexed) ...[
           if (i > 0) const SizedBox(width: AppSpacing.sm),
           Expanded(
             child: BentoCard(
-              onTap: soon == null
-                  ? onOpenApps
-                  : () => showSoonSheet(
-                      context,
-                      icon: icon,
-                      title: label,
-                      text: soon,
-                    ),
+              onTap: onTap,
               padding: const EdgeInsets.symmetric(
                 vertical: AppSpacing.md,
                 horizontal: AppSpacing.xs,
@@ -3113,9 +3096,9 @@ class _MyAppsPage extends StatelessWidget {
       body: SoftBackground(
         child: ListView(
           physics: const BouncingScrollPhysics(),
-          padding: _pushedPadding(context),
+          padding: pushedPadding(context),
           children: [
-            _BackBar(title: 'Bugungi ilovalarim'.tr),
+            BackBar(title: 'Bugungi ilovalarim'.tr),
             const SizedBox(height: AppSpacing.md),
             BentoCard(
               padding: const EdgeInsets.symmetric(vertical: AppSpacing.sm),

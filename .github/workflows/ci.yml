@@ -79,4 +79,4 @@ jobs:
           channel: stable
       - run: flutter pub get
         working-directory: mobile
-      - run: ./gradlew :app:testChildDebugUnitTest
+      - run: ./gradlew :app:testParentDebugUnitTest -Ptarget=lib/main_parent.dart

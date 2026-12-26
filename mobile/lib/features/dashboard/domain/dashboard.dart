@@ -108,6 +108,7 @@ class DashboardSummary extends Equatable {
     this.launches = 0,
     this.firstUseHour,
     this.guardOn = true,
+    this.lockedUntil,
   });
 
   final List<HourUsage> hours;
@@ -156,6 +157,9 @@ class DashboardSummary extends Equatable {
   /// Telefonda "Hushyor himoyasi" yoqilgan: bloklash va saytlar ishlaydi.
   final bool guardOn;
 
+  /// "Hozir qulflash" faol bo'lsa, qachongacha.
+  final DateTime? lockedUntil;
+
   int get socialMinutes => hours.fold(0, (s, h) => s + h.social);
   int get gamesMinutes => hours.fold(0, (s, h) => s + h.games);
   int get videoMinutes => hours.fold(0, (s, h) => s + h.video);
@@ -186,6 +190,38 @@ class DashboardSummary extends Equatable {
     launches,
     firstUseHour,
     guardOn,
+    lockedUntil,
+  ];
+}
+
+/// Farzandning "+vaqt" so'rovi (GET /time-requests).
+class TimeRequest extends Equatable {
+  const TimeRequest({
+    required this.id,
+    required this.childId,
+    required this.childName,
+    required this.minutes,
+    this.appLabel,
+    this.iconBase64,
+  });
+
+  final String id;
+  final String childId;
+  final String childName;
+  final int minutes;
+
+  /// null — barcha ilovalar uchun.
+  final String? appLabel;
+  final String? iconBase64;
+
+  @override
+  List<Object?> get props => [
+    id,
+    childId,
+    childName,
+    minutes,
+    appLabel,
+    iconBase64,
   ];
 }
 
@@ -197,5 +233,14 @@ abstract interface class DashboardRepository {
   Future<DashboardSummary> summary(String childId);
 
   /// POST /children/{id}/commands {type: "lock_now"}
-  Future<void> lockNow(String childId);
+  Future<void> lockNow(String childId, {int? minutes});
+
+  /// POST /children/{id}/commands {type: "unlock"}
+  Future<void> unlock(String childId);
+
+  /// GET /time-requests?status=pending
+  Future<List<TimeRequest>> timeRequests();
+
+  /// POST /time-requests/{id}/approve yoki /reject
+  Future<void> decideRequest(String requestId, {required bool approve});
 }
