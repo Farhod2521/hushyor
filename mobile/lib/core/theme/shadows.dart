@@ -4,7 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:hushyor/core/theme/colors.dart';
 
 abstract final class AppShadows {
-  /// Oq kartalar: 0 8 24 rgba(15,18,34,0.06). Qorong'i mavzuda — chuqurroq
+  /// Oq kartalar: 0 4 16 rgba(15,18,34,0.05). Qorong'i mavzuda — chuqurroq
   /// qora soya.
   static List<BoxShadow> get card => AppColors.isDark
       ? const [
@@ -16,15 +16,15 @@ abstract final class AppShadows {
         ]
       : const [
           BoxShadow(
-            color: Color(0x0F0F1222),
-            blurRadius: 24,
-            offset: Offset(0, 8),
+            color: Color(0x0D0F1222),
+            blurRadius: 16,
+            offset: Offset(0, 4),
           ),
         ];
 
   /// Ko'k tugma ostidagi rangli nur.
   static const List<BoxShadow> brand = [
-    BoxShadow(color: Color(0x4D1E5BFF), blurRadius: 20, offset: Offset(0, 8)),
+    BoxShadow(color: Color(0x331E5BFF), blurRadius: 14, offset: Offset(0, 5)),
   ];
 
   /// Suzuvchi menyu.

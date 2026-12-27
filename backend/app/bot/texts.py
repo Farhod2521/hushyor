@@ -59,6 +59,7 @@ UZ = {
     "b_apps": "Ilovalar",
     "b_sites": "Saytlar",
     "b_schedule": "Kun tartibi",
+    "b_location": "Joylashuv",
     "b_lock": "Hozir qulflash",
     "b_unlock": "Qulfni ochish",
     "b_refresh": "Yangilash",
@@ -93,6 +94,32 @@ UZ = {
     "sites_title": "🌐 <b>{name}</b> · bugun ochilgan saytlar",
     "no_sites": "Bugun sayt ochilmagan.",
     "and_more": "…va yana {n} ta",
+    # Joylashuv va signallar
+    "loc_title": "📍 <b>{name}</b> · joylashuv",
+    "loc_at": "🏠 <b>{place}</b>",
+    "loc_unknown": "Belgilangan joylardan tashqarida",
+    "loc_seen": "🕒 {ago} oldin aniqlangan",
+    "loc_none": "Hali joylashuv kelmagan.",
+    "loc_off": (
+        "⚠️ Farzand telefonida joylashuvga ruxsat berilmagan. "
+        "Hushyor'ni oching va “Har doim ruxsat berish”ni tanlang."
+    ),
+    "loc_visits": "<b>Bugun borgan joylari</b>",
+    "loc_other": "Boshqa joy",
+    "b_map": "Xaritada ko'rish",
+    "al_place_enter": "📍 <b>{name}</b> yetib keldi: <b>{place}</b> ({clock})",
+    "al_place_exit": "🚶 <b>{name}</b> chiqib ketdi: <b>{place}</b> ({clock})",
+    "al_device_offline": (
+        "📵 <b>{name}</b> telefoni bilan aloqa uzildi.\nOxirgi aloqa: {clock}. "
+        "Telefon o'chgan, internetsiz qolgan yoki ilova to'xtatilgan bo'lishi mumkin."
+    ),
+    "al_protection_disabled": (
+        "🚨 <b>{name}</b> telefonida himoya o'chirildi: <b>{component}</b>.\n"
+        "Farzand telefonida Hushyor'ni ochib, qayta yoqing."
+    ),
+    "pr_accessibility": "Hushyor himoyasi (bloklash)",
+    "pr_usage": "foydalanish statistikasi",
+    "pr_location": "joylashuv",
     # Kun tartibi
     "schedule_title": (
         "🗓 <b>{name}</b> · kun tartibi\n\n"
@@ -219,6 +246,7 @@ RU = {
     "b_apps": "Приложения",
     "b_sites": "Сайты",
     "b_schedule": "Распорядок",
+    "b_location": "Местоположение",
     "b_lock": "Заблокировать",
     "b_unlock": "Разблокировать",
     "b_refresh": "Обновить",
@@ -250,6 +278,31 @@ RU = {
     "sites_title": "🌐 <b>{name}</b> · сайты за сегодня",
     "no_sites": "Сегодня сайты не открывались.",
     "and_more": "…и ещё {n}",
+    "loc_title": "📍 <b>{name}</b> · местоположение",
+    "loc_at": "🏠 <b>{place}</b>",
+    "loc_unknown": "Вне отмеченных мест",
+    "loc_seen": "🕒 Определено {ago} назад",
+    "loc_none": "Местоположение ещё не пришло.",
+    "loc_off": (
+        "⚠️ На телефоне ребёнка нет доступа к местоположению. "
+        "Откройте Hushyor и выберите «Разрешить всегда»."
+    ),
+    "loc_visits": "<b>Где был сегодня</b>",
+    "loc_other": "Другое место",
+    "b_map": "Показать на карте",
+    "al_place_enter": "📍 <b>{name}</b>: на месте — <b>{place}</b> ({clock})",
+    "al_place_exit": "🚶 <b>{name}</b>: покинул(а) место — <b>{place}</b> ({clock})",
+    "al_device_offline": (
+        "📵 Нет связи с телефоном: <b>{name}</b>.\nПоследняя связь: {clock}. "
+        "Возможно, телефон выключен, без интернета или приложение остановлено."
+    ),
+    "al_protection_disabled": (
+        "🚨 <b>{name}</b>: на телефоне отключена защита — <b>{component}</b>.\n"
+        "Откройте Hushyor на телефоне ребёнка и включите снова."
+    ),
+    "pr_accessibility": "защита Hushyor (блокировка)",
+    "pr_usage": "статистика использования",
+    "pr_location": "местоположение",
     "schedule_title": (
         "🗓 <b>{name}</b> · распорядок\n\n"
         "Нажмите, чтобы включить или выключить. Новый добавляется в приложении."

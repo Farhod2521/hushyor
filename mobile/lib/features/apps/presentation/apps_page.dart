@@ -410,7 +410,7 @@ Future<T?> showOptionsSheet<T>(
   isScrollControlled: true,
   elevation: 0,
   backgroundColor: Colors.transparent,
-  barrierColor: AppColors.ink.withValues(alpha: 0.4),
+  barrierColor: AppColors.scrim,
   builder: (ctx) => SafeArea(
     minimum: const EdgeInsets.all(AppSpacing.md),
     child: Container(

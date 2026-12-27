@@ -21,6 +21,7 @@ class HButton extends StatelessWidget {
     this.icon,
     this.trailingIcon,
     this.loading = false,
+    this.compact = false,
     super.key,
   });
 
@@ -33,7 +34,8 @@ class HButton extends StatelessWidget {
   /// So'rov ketayotganda: indikator ko'rinadi, tugma bosilmaydi.
   final bool loading;
 
-  static const double _height = 58;
+  /// Karta ichidagi yonma-yon tugmalar uchun pastroq.
+  final bool compact;
 
   @override
   Widget build(BuildContext context) {
@@ -41,7 +43,7 @@ class HButton extends StatelessWidget {
       HButtonVariant.primary => (null, AppColors.onBrand),
       HButtonVariant.secondary => (
         AppColors.periwinkle,
-        AppColors.brandBlueDeep,
+        AppColors.onPeriwinkle,
       ),
       HButtonVariant.danger => (AppColors.crimson, AppColors.onBrand),
       HButtonVariant.text => (null, AppColors.brandBlue),
@@ -56,17 +58,17 @@ class HButton extends StatelessWidget {
           color: bg,
           borderRadius: AppRadii.buttonAll,
           gradient: primary
-              ? LinearGradient(
+              ? const LinearGradient(
                   begin: Alignment.topCenter,
                   end: Alignment.bottomCenter,
-                  colors: [const Color(0xFF3B72FF), AppColors.brandBlueDeep],
+                  colors: [Color(0xFF2F68FF), Color(0xFF1449EA)],
                 )
               : null,
-          boxShadow: primary && enabled ? AppShadows.brand : null,
+          boxShadow: primary && enabled && !compact ? AppShadows.brand : null,
         ),
         child: SizedBox(
           width: double.infinity,
-          height: _height,
+          height: compact ? 48 : 58,
           child: TextButton(
             onPressed: enabled ? onPressed : null,
             style: TextButton.styleFrom(
@@ -75,7 +77,11 @@ class HButton extends StatelessWidget {
               shape: const RoundedRectangleBorder(
                 borderRadius: AppRadii.buttonAll,
               ),
+              padding: compact
+                  ? const EdgeInsets.symmetric(horizontal: AppSpacing.sm)
+                  : null,
               textStyle: AppTypography.body.copyWith(
+                fontSize: compact ? 15 : null,
                 fontWeight: FontWeight.w600,
               ),
             ),

@@ -1,4 +1,4 @@
-// SoftBackground — och fon ustidagi juda yumshoq rangli nurlar.
+// SoftBackground — och fon, yuqori burchakda bitta yumshoq nur.
 import 'package:flutter/cupertino.dart';
 import 'package:go_router/go_router.dart';
 
@@ -34,18 +34,9 @@ class _GlowPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     canvas.drawRect(Offset.zero & size, Paint()..color = AppColors.mist);
-    // Qorong'i mavzuda nurlar xira ko'k va binafsha: fon chuqur ko'rinadi.
     final glows = dark
-        ? const [
-            (1.0, 0.0, 0.95, Color(0x332F5BFF)),
-            (0.0, 0.4, 0.8, Color(0x226E52F2)),
-            (1.0, 0.9, 0.8, Color(0x1A0EA5E9)),
-          ]
-        : const [
-            (1.0, 0.02, 0.95, Color(0x4D9DB8FF)),
-            (0.0, 0.38, 0.8, Color(0x33C3B0FF)),
-            (1.0, 0.85, 0.8, Color(0x2E8FD8FF)),
-          ];
+        ? const [(1.0, 0.0, 0.95, Color(0x332F5BFF))]
+        : const [(1.0, 0.0, 0.9, Color(0x2E9DB8FF))];
     for (final (x, y, r, color) in glows) {
       final c = Offset(size.width * x, size.height * y);
       final radius = size.width * r;

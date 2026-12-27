@@ -18,6 +18,7 @@ import 'package:hushyor/core/widgets/h_button.dart';
 import 'package:hushyor/core/widgets/h_sheet.dart';
 import 'package:hushyor/core/widgets/home_top_bar.dart';
 import 'package:hushyor/core/widgets/icon_badge.dart';
+import 'package:hushyor/core/widgets/navy_header.dart';
 import 'package:hushyor/core/widgets/pressable.dart';
 import 'package:hushyor/features/apps/presentation/apps_tab.dart';
 import 'package:hushyor/features/dashboard/presentation/dashboard_page.dart';
@@ -174,90 +175,120 @@ class _MyUsagePageState extends State<MyUsagePage> with WidgetsBindingObserver {
         physics: const AlwaysScrollableScrollPhysics(
           parent: BouncingScrollPhysics(),
         ),
-        padding: EdgeInsets.fromLTRB(
-          AppSpacing.lg,
-          MediaQuery.viewPaddingOf(context).top + AppSpacing.sm,
-          AppSpacing.lg,
-          FloatingNavBar.clearance(context),
-        ),
+        padding: EdgeInsets.only(bottom: FloatingNavBar.clearance(context)),
         children: [
-          HomeTopBar(
-            name: widget.name,
-            alerts: 0,
-            onBell: () {},
-            onAvatar: widget.onOpenSettings,
-          ),
-          const SizedBox(height: AppSpacing.md),
-          if (today == null && !_failed)
-            const Padding(
-              padding: EdgeInsets.all(AppSpacing.huge),
-              child: CupertinoActivityIndicator(radius: 14),
-            )
-          else if (status != null && !status.usageAccess)
-            _NeedPermission(
-              onGrant: () => unawaited(_guard.openUsageAccessSettings()),
-            )
-          else ...[
-            if (status != null && !status.accessibility) ...[
-              _NeedAccessibility(
-                onOpen: () => unawaited(_guard.openAccessibilitySettings()),
-                onAppDetails: () => unawaited(_guard.openAppDetails()),
-              ),
-              const SizedBox(height: AppSpacing.md),
-            ],
-            if (status != null && !status.batteryUnrestricted) ...[
-              _NeedBackground(
-                onAllow: () async {
-                  await _guard.requestIgnoreBatteryOptimizations();
-                },
-                onAppDetails: () => unawaited(_guard.openAppDetails()),
-              ),
-              const SizedBox(height: AppSpacing.md),
-            ],
-            if (status?.restriction case final r?) ...[
-              RestrictionCard(restriction: r),
-              const SizedBox(height: AppSpacing.md),
-            ],
-            if (status != null && status.linked)
-              MoreTimeCard(
-                apps: today?.apps ?? const [],
-                requests: _requests,
-                scheduleActive: status.restriction?.isLock == false,
-                onSent: _loadRequests,
-              ),
-            OwnPhoneOverview(
-              name: name,
-              avatar: status?.childAvatar,
-              today: today ?? const TodaySummary(totalSeconds: 0, apps: []),
-              lastSyncAt: status?.lastSyncAt,
-              onOpenApps: widget.onOpenApps,
-            ),
-            const SizedBox(height: AppSpacing.md),
-            BentoCard(
-              padding: const EdgeInsets.symmetric(
-                horizontal: AppSpacing.lg,
-                vertical: AppSpacing.sm,
-              ),
-              child: Row(
-                children: [
-                  Icon(
-                    CupertinoIcons.checkmark_shield_fill,
-                    color: AppColors.green,
+          NavyHeader(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                HomeTopBar(
+                  name: widget.name,
+                  onDark: true,
+                  alerts: 0,
+                  onAvatar: widget.onOpenSettings,
+                ),
+                if (today != null) ...[
+                  const SizedBox(height: AppSpacing.md),
+                  OwnPhoneHeader(
+                    name: name,
+                    avatar: status?.childAvatar,
+                    today: today,
+                    lastSyncAt: status?.lastSyncAt,
                   ),
-                  const SizedBox(width: AppSpacing.md),
-                  Expanded(
-                    child: Text(
-                      trf('Ota-onaga yuborildi: {0}', [
-                        _ago(status?.lastSyncAt),
-                      ]),
-                      style: AppTypography.bodySmall,
+                ],
+              ],
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                if (today == null && !_failed)
+                  const Padding(
+                    padding: EdgeInsets.all(AppSpacing.huge),
+                    child: CupertinoActivityIndicator(radius: 14),
+                  )
+                else if (status != null && !status.usageAccess)
+                  _NeedPermission(
+                    onGrant: () => unawaited(_guard.openUsageAccessSettings()),
+                  )
+                else ...[
+                  if (status != null && !status.accessibility) ...[
+                    _NeedAccessibility(
+                      onOpen: () =>
+                          unawaited(_guard.openAccessibilitySettings()),
+                      onAppDetails: () => unawaited(_guard.openAppDetails()),
+                    ),
+                    const SizedBox(height: AppSpacing.md),
+                  ],
+                  if (status != null && !status.batteryUnrestricted) ...[
+                    _NeedBackground(
+                      onAllow: () async {
+                        await _guard.requestIgnoreBatteryOptimizations();
+                      },
+                      onAppDetails: () => unawaited(_guard.openAppDetails()),
+                    ),
+                    const SizedBox(height: AppSpacing.md),
+                  ],
+                  if (status != null &&
+                      status.linked &&
+                      status.location != LocationAccess.granted) ...[
+                    NeedLocation(
+                      access: status.location,
+                      onAllow: () => unawaited(_guard.requestLocation()),
+                      onAppDetails: () => unawaited(_guard.openAppDetails()),
+                    ),
+                    const SizedBox(height: AppSpacing.md),
+                  ],
+                  if (status?.restriction case final r?) ...[
+                    RestrictionCard(restriction: r),
+                    const SizedBox(height: AppSpacing.md),
+                  ],
+                  if (status != null && status.linked)
+                    MoreTimeCard(
+                      apps: today?.apps ?? const [],
+                      requests: _requests,
+                      scheduleActive: status.restriction?.isLock == false,
+                      onSent: _loadRequests,
+                    ),
+                  OwnPhoneOverview(
+                    today:
+                        today ?? const TodaySummary(totalSeconds: 0, apps: []),
+                    onOpenApps: widget.onOpenApps,
+                  ),
+                  const SizedBox(height: AppSpacing.md),
+                  BentoCard(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: AppSpacing.lg,
+                      vertical: AppSpacing.sm,
+                    ),
+                    child: Row(
+                      children: [
+                        Icon(
+                          CupertinoIcons.checkmark_shield_fill,
+                          color: AppColors.green,
+                        ),
+                        const SizedBox(width: AppSpacing.md),
+                        Expanded(
+                          child: Text(
+                            trf('Ota-onaga yuborildi: {0}', [
+                              _ago(status?.lastSyncAt),
+                            ]),
+                            style: AppTypography.bodySmall,
+                          ),
+                        ),
+                        TextButton(
+                          onPressed: _syncNow,
+                          child: Text('Yuborish'.tr),
+                        ),
+                      ],
                     ),
                   ),
-                  TextButton(onPressed: _syncNow, child: Text('Yuborish'.tr)),
                 ],
-              ),
+              ],
             ),
-          ],
+          ),
         ],
       ),
     );
@@ -487,6 +518,89 @@ class _NeedPermission extends StatelessWidget {
           ),
           const SizedBox(height: AppSpacing.lg),
           HButton(label: 'Ruxsat berish'.tr, onPressed: onGrant),
+        ],
+      ),
+    );
+  }
+}
+
+/// Joylashuv ruxsati. Tizim oynasidan oldin nima yig'ilishi va kimga
+/// yuborilishi ochiq aytiladi (Google Play talabi, HUSHYOR.md §14.3).
+class NeedLocation extends StatelessWidget {
+  const NeedLocation({
+    required this.access,
+    required this.onAllow,
+    required this.onAppDetails,
+    super.key,
+  });
+
+  final LocationAccess access;
+  final VoidCallback onAllow;
+  final VoidCallback onAppDetails;
+
+  @override
+  Widget build(BuildContext context) {
+    final (hint, action) = switch (access) {
+      LocationAccess.denied => (
+        'Keyingi oynada “Aniq” va “Ilovadan foydalanganda”ni tanlang.'.tr,
+        'Joylashuvni yoqish'.tr,
+      ),
+      LocationAccess.foreground => (
+        'Yana bir qadam: ochiladigan sahifada “Har doim ruxsat berish”ni '
+                'tanlang.'
+            .tr,
+        'Har doim ruxsat berish'.tr,
+      ),
+      _ => (
+        'Telefoningizda joylashuv o‘chiq. Uni sozlamalarda yoqing.'.tr,
+        'Sozlamani ochish'.tr,
+      ),
+    };
+    return BentoCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              const IconBadge(
+                icon: CupertinoIcons.location_solid,
+                tone: BadgeTone.green,
+              ),
+              const SizedBox(width: AppSpacing.lg),
+              Expanded(
+                child: Text(
+                  'Joylashuvni ota-onangizga ulashish'.tr,
+                  style: AppTypography.h3,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: AppSpacing.md),
+          Text(
+            'Hushyor joylashuvingizni ilova yopiq bo‘lganda ham yig‘adi va '
+                    'faqat ulangan ota-onangizga ko‘rsatadi: hozir '
+                    'qayerdaligingiz va borgan joylaringiz. Ma’lumot 30 kun '
+                    'saqlanadi.'
+                .tr,
+            style: AppTypography.bodySmall.copyWith(color: AppColors.slate),
+          ),
+          const SizedBox(height: AppSpacing.sm),
+          Text(
+            hint,
+            style: AppTypography.bodySmall.copyWith(
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+          const SizedBox(height: AppSpacing.lg),
+          HButton(label: action, onPressed: onAllow),
+          if (access != LocationAccess.off) ...[
+            const SizedBox(height: AppSpacing.sm),
+            HButton(
+              label: 'Ilova sozlamalari'.tr,
+              variant: HButtonVariant.secondary,
+              onPressed: onAppDetails,
+            ),
+          ],
         ],
       ),
     );
@@ -803,8 +917,6 @@ class _OwnTodayCard extends StatelessWidget {
         children: [
           Row(
             children: [
-              const IconBadge(icon: CupertinoIcons.time_solid, size: 34),
-              const SizedBox(width: AppSpacing.sm),
               Expanded(
                 child: Text(
                   'Bugungi ekran vaqti'.tr,
@@ -832,7 +944,7 @@ class _OwnTodayCard extends StatelessWidget {
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: AppTypography.caption.copyWith(
-                        fontSize: 11.5,
+                        fontSize: 13,
                         color: fg,
                         fontWeight: FontWeight.w600,
                       ),
@@ -856,7 +968,7 @@ class _OwnTodayCard extends StatelessWidget {
                   'Ishlatilgan ilovalar'.tr,
                 ),
                 (
-                  CupertinoIcons.hand_point_right_fill,
+                  CupertinoIcons.arrow_up_right_square_fill,
                   '${today.launches}',
                   'Ochilgan'.tr,
                 ),

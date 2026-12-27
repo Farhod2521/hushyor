@@ -1,5 +1,5 @@
-// iOS uslubidagi gradient belgilar: IconBadge, PersonAvatar, BrandMark.
-import 'package:flutter/material.dart';
+// Belgilar: IconBadge, PersonAvatar, BrandMark.
+import 'package:flutter/cupertino.dart';
 
 import 'package:hushyor/core/theme/colors.dart';
 import 'package:hushyor/core/theme/typography.dart';
@@ -18,6 +18,10 @@ enum BadgeTone {
   final Color light;
   final Color deep;
 
+  /// Nishon foni va undagi belgi: ikkala mavzuda ham o'qiladi.
+  Color get soft => deep.withValues(alpha: AppColors.isDark ? 0.24 : 0.10);
+  Color get ink => AppColors.isDark ? light : deep;
+
   LinearGradient get gradient => LinearGradient(
     begin: Alignment.topLeft,
     end: Alignment.bottomRight,
@@ -25,6 +29,35 @@ enum BadgeTone {
   );
 }
 
+/// Nishonda to'la belgi o'rniga ingichka chiziqlisi chiqadi.
+final Map<IconData, IconData> _line = {
+  CupertinoIcons.location_solid: CupertinoIcons.placemark,
+  CupertinoIcons.checkmark_shield_fill: CupertinoIcons.checkmark_shield,
+  CupertinoIcons.moon_fill: CupertinoIcons.moon,
+  CupertinoIcons.moon_stars_fill: CupertinoIcons.moon_stars,
+  CupertinoIcons.book_fill: CupertinoIcons.book,
+  CupertinoIcons.house_fill: CupertinoIcons.house,
+  CupertinoIcons.bell_fill: CupertinoIcons.bell,
+  CupertinoIcons.lock_fill: CupertinoIcons.lock,
+  CupertinoIcons.camera_fill: CupertinoIcons.camera,
+  CupertinoIcons.chart_bar_alt_fill: CupertinoIcons.chart_bar,
+  CupertinoIcons.exclamationmark_shield_fill:
+      CupertinoIcons.exclamationmark_shield,
+  CupertinoIcons.shield_fill: CupertinoIcons.shield,
+  CupertinoIcons.person_badge_plus_fill: CupertinoIcons.person_badge_plus,
+  CupertinoIcons.person_2_fill: CupertinoIcons.person_2,
+  CupertinoIcons.question_circle_fill: CupertinoIcons.question_circle,
+  CupertinoIcons.trash_fill: CupertinoIcons.trash,
+  CupertinoIcons.arrow_right_circle_fill: CupertinoIcons.arrow_right_circle,
+  CupertinoIcons.clock_fill: CupertinoIcons.clock,
+  CupertinoIcons.timer_fill: CupertinoIcons.timer,
+  CupertinoIcons.pause_circle_fill: CupertinoIcons.pause_circle,
+  CupertinoIcons.square_grid_2x2_fill: CupertinoIcons.square_grid_2x2,
+  CupertinoIcons.paperplane_fill: CupertinoIcons.paperplane,
+  CupertinoIcons.chat_bubble_2_fill: CupertinoIcons.chat_bubble_2,
+};
+
+/// Och rangli yumaloq kvadratda ingichka belgi.
 class IconBadge extends StatelessWidget {
   const IconBadge({
     required this.icon,
@@ -43,17 +76,10 @@ class IconBadge extends StatelessWidget {
       width: size,
       height: size,
       decoration: BoxDecoration(
-        gradient: tone.gradient,
-        borderRadius: BorderRadius.circular(size * 0.28),
-        boxShadow: [
-          BoxShadow(
-            color: tone.deep.withValues(alpha: 0.25),
-            blurRadius: size * 0.28,
-            offset: Offset(0, size * 0.1),
-          ),
-        ],
+        color: tone.soft,
+        borderRadius: BorderRadius.circular(size * 0.3),
       ),
-      child: Icon(icon, color: AppColors.onBrand, size: size * 0.54),
+      child: Icon(_line[icon] ?? icon, color: tone.ink, size: size * 0.52),
     );
   }
 }
@@ -89,21 +115,23 @@ class PersonAvatar extends StatelessWidget {
       height: size,
       alignment: Alignment.center,
       decoration: BoxDecoration(
-        gradient: tone.gradient,
+        color: tone.soft,
         borderRadius: BorderRadius.circular(circle ? size / 2 : size * 0.3),
       ),
       child: ExcludeSemantics(
-        child: Text(
-          n.isEmpty ? '?' : n.characters.first.toUpperCase(),
-          textScaler: TextScaler.noScaling,
-          style: AppTypography.h3.copyWith(
-            color: AppColors.onBrand,
-            fontWeight: FontWeight.w700,
-            fontSize: size * 0.44,
-            height: 1,
-            letterSpacing: 0,
-          ),
-        ),
+        child: n.isEmpty
+            ? Icon(CupertinoIcons.person, color: tone.ink, size: size * 0.5)
+            : Text(
+                n.characters.first.toUpperCase(),
+                textScaler: TextScaler.noScaling,
+                style: AppTypography.h3.copyWith(
+                  color: tone.ink,
+                  fontWeight: FontWeight.w700,
+                  fontSize: size * 0.42,
+                  height: 1,
+                  letterSpacing: 0,
+                ),
+              ),
       ),
     );
   }
@@ -111,9 +139,10 @@ class PersonAvatar extends StatelessWidget {
 
 /// Ko'k kvadrat ichida logo va "Hushyor" yozuvi.
 class BrandMark extends StatelessWidget {
-  const BrandMark({this.size = 34, super.key});
+  const BrandMark({this.size = 34, this.onDark = false, super.key});
 
   final double size;
+  final bool onDark;
 
   @override
   Widget build(BuildContext context) {
@@ -138,6 +167,7 @@ class BrandMark extends StatelessWidget {
         Text(
           'Hushyor',
           style: AppTypography.h1.copyWith(
+            color: onDark ? AppColors.onBrand : null,
             fontSize: size * 0.62,
             height: 1.1,
             letterSpacing: -0.5,

@@ -8,6 +8,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 
+import 'package:hushyor/app/app_config.dart';
 import 'package:hushyor/core/l10n/l10n.dart';
 import 'package:hushyor/core/network/api_client.dart';
 import 'package:hushyor/core/settings/app_settings.dart';
@@ -16,7 +17,6 @@ import 'package:hushyor/core/theme/spacing.dart';
 import 'package:hushyor/core/theme/theme.dart';
 import 'package:hushyor/core/theme/typography.dart';
 import 'package:hushyor/core/widgets/bento_card.dart';
-import 'package:hushyor/core/widgets/empty_state.dart';
 import 'package:hushyor/core/widgets/floating_nav_bar.dart';
 import 'package:hushyor/core/widgets/h_button.dart';
 import 'package:hushyor/core/widgets/h_sheet.dart';
@@ -29,6 +29,8 @@ import 'package:hushyor/features/dashboard/presentation/dashboard_cubit.dart';
 import 'package:hushyor/features/dashboard/presentation/dashboard_page.dart';
 import 'package:hushyor/features/link/my_code_card.dart';
 import 'package:hushyor/features/link/my_usage_page.dart';
+import 'package:hushyor/features/stats/stats_tab.dart';
+import 'package:hushyor/features/stats/usage_report.dart';
 
 class ParentShell extends StatefulWidget {
   const ParentShell({super.key});
@@ -40,6 +42,7 @@ class ParentShell extends StatefulWidget {
 class _ParentShellState extends State<ParentShell> with WidgetsBindingObserver {
   int _index = 0;
   int _appsRefresh = 0;
+  int _statsRefresh = 0;
   String? _parentName;
   late final DashboardCubit _dashboard = DashboardCubit(
     context.read<DashboardRepository>(),
@@ -54,7 +57,8 @@ class _ParentShellState extends State<ParentShell> with WidgetsBindingObserver {
 
   bool _onScroll(ScrollNotification n) {
     if (n.metrics.axis != Axis.vertical) return false;
-    final scrolled = n.metrics.pixels > 6;
+    // Bosh sahifada tepada to'q panel turadi: u o'tib ketgachgina.
+    final scrolled = n.metrics.pixels > (_index == 0 ? 200 : 6);
     if (scrolled != _scrolledTabs.contains(_index)) {
       setState(
         () =>
@@ -112,6 +116,7 @@ class _ParentShellState extends State<ParentShell> with WidgetsBindingObserver {
     if (i == _index) return;
     setState(() => _index = i);
     if (i == 0 || i == 1) _refresh();
+    if (i == 2) setState(() => _statsRefresh++);
   }
 
   @override
@@ -157,14 +162,21 @@ class _ParentShellState extends State<ParentShell> with WidgetsBindingObserver {
                               ? const MyAppsTab()
                               : OwnAppsTab(refreshKey: _appsRefresh),
                         ),
-                        _SoonTab(
-                          title: 'Statistika'.tr,
-                          icon: CupertinoIcons.chart_bar_alt_fill,
-                          headline: 'Hafta va oy kesimida'.tr,
-                          text:
-                              'Ekran vaqti qanday o‘zgarayotganini kunlar '
-                                      'va ilovalar bo‘yicha ko‘rasiz.'
-                                  .tr,
+                        ValueListenableBuilder<bool>(
+                          valueListenable: childPhoneLinked,
+                          builder: (context, linked, _) =>
+                              BlocBuilder<DashboardCubit, DashboardState>(
+                                builder: (context, state) => StatsTab(
+                                  ownPhone: linked,
+                                  refreshKey: _statsRefresh,
+                                  children: state is DashboardLoaded
+                                      ? state.children
+                                      : const [],
+                                  loaderFor: (id) => linked
+                                      ? ownUsage
+                                      : apiUsage(context.read<ApiClient>(), id),
+                                ),
+                              ),
                         ),
                         _SettingsTab(name: _parentName),
                       ],
@@ -250,41 +262,6 @@ class _TabTitle extends StatelessWidget {
       child: Text(
         text,
         style: AppTypography.h1.copyWith(fontWeight: FontWeight.w800),
-      ),
-    );
-  }
-}
-
-class _SoonTab extends StatelessWidget {
-  const _SoonTab({
-    required this.title,
-    required this.icon,
-    required this.headline,
-    required this.text,
-  });
-
-  final String title;
-  final IconData icon;
-  final String headline;
-  final String text;
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: EdgeInsets.only(bottom: FloatingNavBar.clearance(context)),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          _TabTitle(title),
-          Expanded(
-            child: EmptyState(
-              icon: icon,
-              chip: 'Tez kunda'.tr,
-              title: headline,
-              text: text,
-            ),
-          ),
-        ],
       ),
     );
   }
@@ -523,7 +500,7 @@ class _SettingsTab extends StatelessWidget {
               ),
               const SizedBox(height: AppSpacing.xl),
               Text(
-                'Hushyor 0.1.0',
+                'Hushyor $appVersion',
                 textAlign: TextAlign.center,
                 style: AppTypography.caption,
               ),

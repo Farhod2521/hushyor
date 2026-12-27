@@ -17,10 +17,13 @@ from app.api.v1.child_data import (
     dashboard,
     list_apps,
 )
+from app.api.v1.locations import latest, visits
 from app.bot.texts import T
+from app.models.alert import Alert
 from app.models.child import Child
 from app.models.device import Device
 from app.models.usage_daily import UsageDaily
+from app.models.user import User
 from app.services.controls import TASHKENT, today_local
 
 ONLINE = timedelta(minutes=5)
@@ -182,3 +185,46 @@ def rule_text(t: T, app: ChildAppOut) -> str:
     if app.mode == "limited" and app.daily_limit_minutes:
         return t("rule_limited", time=t.minutes(app.daily_limit_minutes))
     return t("rule_blocked" if app.mode == "blocked" else "rule_allowed")
+
+
+def _clock(at: datetime) -> str:
+    return at.astimezone(TASHKENT).strftime("%H:%M")
+
+
+async def location(t: T, session: AsyncSession, user: User, child: Child) -> tuple[str, bool]:
+    """Hozirgi joy va bugungi tashriflar; ikkinchi qiymat — nuqta bormi."""
+    now = await latest(child, session)
+    lines = [t("loc_title", name=child.name), ""]
+    if not now.paired:
+        return "\n".join([*lines, t("no_device")]), False
+    if now.point is None:
+        lines.append(t("loc_none"))
+    else:
+        lines.append(t("loc_at", place=now.place.name) if now.place else t("loc_unknown"))
+        lines.append(t("loc_seen", ago=t.ago(now.point.recorded_at)))
+    if not now.permission:
+        lines += ["", t("loc_off")]
+    today = await visits(child, user, session, None)
+    if today:
+        lines += ["", t("loc_visits")]
+        lines += [
+            f"• {_clock(v.arrived_at)}–{_clock(v.left_at) if v.left_at else '…'}  "
+            f"{escape(v.place_name) if v.place_name else t('loc_other')} · {t.minutes(v.minutes)}"
+            for v in today[-10:]
+        ]
+    return "\n".join(lines), now.point is not None
+
+
+def alert_text(t: T, alert: Alert, child_name: str) -> str:
+    p = alert.payload
+    at = alert.occurred_at
+    if alert.type == "device_offline":
+        at = datetime.fromisoformat(p["last_seen_at"])
+    component = p.get("component")
+    return t(
+        f"al_{alert.type}",
+        name=child_name,
+        clock=_clock(at),
+        place=p.get("place", ""),
+        component=t(f"pr_{component}") if component else "",
+    )

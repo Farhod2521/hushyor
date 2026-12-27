@@ -14,6 +14,7 @@ class GuardStatus {
     this.childName,
     this.childAvatar,
     this.batteryUnrestricted = true,
+    this.location = LocationAccess.granted,
     this.restriction,
   });
 
@@ -35,9 +36,15 @@ class GuardStatus {
   /// Batareya tejash ilovani fonda to'xtatmaydi (cheklov olib tashlangan).
   final bool batteryUnrestricted;
 
+  final LocationAccess location;
+
   /// Hozir butun telefonga amal qilayotgan cheklov; null — yo'q.
   final GuardRestriction? restriction;
 }
+
+/// Joylashuv ruxsati: yo'q, faqat ilova ochiq paytda, telefonda umuman
+/// o'chirilgan yoki to'liq ("har doim").
+enum LocationAccess { denied, foreground, off, granted }
 
 /// Qulf ("lock") yoki kun tartibi ("sleep", "school", "family", "custom").
 class GuardRestriction {
@@ -167,6 +174,18 @@ class Guard {
       await _channel.invokeMethod<bool>('requestIgnoreBatteryOptimizations') ??
       false;
 
+  /// Joylashuv ruxsatining keyingi bosqichini so'raydi (yoki tizim
+  /// sozlamasini ochadi).
+  Future<bool> requestLocation() async =>
+      await _channel.invokeMethod<bool>('requestLocation') ?? false;
+
+  /// Shu telefonning oxirgi [days] kunlik ishlatilishi.
+  Future<Map<String, Object?>> usageDays(int days) async =>
+      await _channel.invokeMapMethod<String, Object?>('getUsageDays', {
+        'days': days,
+      }) ??
+      const {};
+
   Future<void> clearCredentials() => _channel.invokeMethod('clearCredentials');
 
   Future<void> startGuard() => _channel.invokeMethod('startGuard');
@@ -189,6 +208,9 @@ class Guard {
       childName: m['childName'] as String?,
       childAvatar: m['childAvatar'] as String?,
       batteryUnrestricted: m['batteryUnrestricted'] != false,
+      location:
+          LocationAccess.values.asNameMap()[m['location']] ??
+          LocationAccess.granted,
       restriction: r == null
           ? null
           : GuardRestriction(

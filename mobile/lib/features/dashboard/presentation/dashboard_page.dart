@@ -1,34 +1,34 @@
 // Ota-ona bosh sahifasi (HUSHYOR.md §13.7.8, §3.1.4).
 //
-// Tepada — shu telefonning o'zi: bugungi ekran vaqti va eng ko'p ishlatilgan
-// ilovalar. Pastda — farzandlar ro'yxati, har birining bugungi vaqti.
+// Tepada — umumiy javob: hammasi joyidami, bugun jami qancha vaqt. Pastda —
+// vaqt so'rovlari va farzandlar, har birining holati va tezkor amallari.
 // Farzand bosilsa, uning batafsil sahifasi (ChildDetailPage) ochiladi.
 import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:hushyor/core/guard/guard.dart';
 import 'package:hushyor/core/l10n/l10n.dart';
 import 'package:hushyor/core/theme/colors.dart';
 import 'package:hushyor/core/theme/radii.dart';
-import 'package:hushyor/core/theme/shadows.dart';
 import 'package:hushyor/core/theme/spacing.dart';
 import 'package:hushyor/core/theme/typography.dart';
 import 'package:hushyor/core/utils/formatters.dart';
 import 'package:hushyor/core/widgets/bento_card.dart';
+import 'package:hushyor/core/widgets/category_bar.dart';
 import 'package:hushyor/core/widgets/child_avatar.dart';
 import 'package:hushyor/core/widgets/floating_nav_bar.dart';
 import 'package:hushyor/core/widgets/h_button.dart';
-import 'package:hushyor/core/widgets/h_sheet.dart';
 import 'package:hushyor/core/widgets/home_top_bar.dart';
 import 'package:hushyor/core/widgets/icon_badge.dart';
+import 'package:hushyor/core/widgets/navy_header.dart';
 import 'package:hushyor/core/widgets/pressable.dart';
-import 'package:hushyor/core/widgets/pushed_page.dart';
+import 'package:hushyor/core/widgets/segmented.dart';
 import 'package:hushyor/core/widgets/soft_background.dart';
-import 'package:hushyor/core/widgets/stat_ring.dart';
+import 'package:hushyor/features/alerts/alerts_api.dart';
+import 'package:hushyor/features/alerts/alerts_page.dart';
 import 'package:hushyor/features/apps/domain/app_rule.dart';
 import 'package:hushyor/features/apps/presentation/apps_cubit.dart';
 import 'package:hushyor/features/apps/presentation/apps_page.dart';
@@ -39,11 +39,12 @@ import 'package:hushyor/features/dashboard/domain/dashboard.dart';
 import 'package:hushyor/features/dashboard/presentation/dashboard_cubit.dart';
 import 'package:hushyor/features/dashboard/presentation/widgets/app_icon.dart';
 import 'package:hushyor/features/dashboard/presentation/widgets/control_cards.dart';
-import 'package:hushyor/features/dashboard/presentation/widgets/icon_accent.dart';
+import 'package:hushyor/features/location/domain/location.dart';
+import 'package:hushyor/features/location/presentation/location_page.dart';
 import 'package:hushyor/features/schedules/domain/schedule.dart';
 import 'package:hushyor/features/schedules/presentation/schedules_page.dart';
 
-class DashboardPage extends StatefulWidget {
+class DashboardPage extends StatelessWidget {
   const DashboardPage({
     required this.parentName,
     required this.onOpenSettings,
@@ -53,59 +54,12 @@ class DashboardPage extends StatefulWidget {
   final String? parentName;
   final VoidCallback onOpenSettings;
 
-  @override
-  State<DashboardPage> createState() => _DashboardPageState();
-}
-
-class _DashboardPageState extends State<DashboardPage>
-    with WidgetsBindingObserver {
-  static const _guard = Guard();
-
-  /// Shu telefonning bugungi ishlatilishi; null — hali yuklanmagan.
-  TodaySummary? _me;
-  Timer? _timer;
-
-  @override
-  void initState() {
-    super.initState();
-    WidgetsBinding.instance.addObserver(this);
-    unawaited(_loadMe());
-    _timer = Timer.periodic(const Duration(minutes: 1), (_) => _loadMe());
-  }
-
-  @override
-  void dispose() {
-    WidgetsBinding.instance.removeObserver(this);
-    _timer?.cancel();
-    super.dispose();
-  }
-
-  @override
-  void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.resumed) unawaited(_loadMe());
-  }
-
-  Future<void> _loadMe() async {
-    TodaySummary today;
-    try {
-      today = await _guard.todaySummary();
-    } on MissingPluginException {
-      today = const TodaySummary(totalSeconds: 0, apps: []);
-    } on PlatformException {
-      today = const TodaySummary(totalSeconds: 0, apps: []);
-    }
-    if (mounted) setState(() => _me = today);
-  }
-
-  Future<void> _refresh() async {
-    await Future.wait([context.read<DashboardCubit>().load(), _loadMe()]);
-  }
-
-  void _openChild(ChildProfile c) {
+  void _openChild(BuildContext context, ChildProfile c) {
     final cubit = context.read<DashboardCubit>();
     // Yangi sahifa ildiz navigatorda ochiladi: kerakli provider'lar uzatiladi.
     final appsRepo = context.read<AppsRepository>();
     final schedulesRepo = context.read<SchedulesRepository>();
+    final locationRepo = context.read<LocationRepository>();
     unawaited(cubit.selectChild(c.id));
     unawaited(
       Navigator.of(context).push(
@@ -114,6 +68,7 @@ class _DashboardPageState extends State<DashboardPage>
             providers: [
               RepositoryProvider.value(value: appsRepo),
               RepositoryProvider.value(value: schedulesRepo),
+              RepositoryProvider.value(value: locationRepo),
             ],
             child: BlocProvider.value(
               value: cubit,
@@ -125,23 +80,18 @@ class _DashboardPageState extends State<DashboardPage>
     );
   }
 
-  void _openMyApps() {
-    final me = _me;
-    if (me == null) return;
-    if (!me.usageAccess) {
-      unawaited(_guard.openUsageAccessSettings());
-      return;
-    }
-    unawaited(
-      Navigator.of(
-        context,
-      ).push(MaterialPageRoute<void>(builder: (_) => _MyAppsPage(today: me))),
-    );
+  Future<void> _openAlerts(BuildContext context) async {
+    final cubit = context.read<DashboardCubit>();
+    final repo = context.read<AlertsRepository>();
+    await Navigator.of(
+      context,
+    ).push(MaterialPageRoute<void>(builder: (_) => AlertsPage(repo: repo)));
+    // Qo'ng'iroqchadagi son yangilansin.
+    await cubit.load();
   }
 
   @override
   Widget build(BuildContext context) {
-    final first = widget.parentName?.trim().split(' ').first;
     final alerts = context.select<DashboardCubit, int>((c) {
       final s = c.state;
       return s is DashboardLoaded
@@ -152,188 +102,107 @@ class _DashboardPageState extends State<DashboardPage>
       color: AppColors.brandBlue,
       backgroundColor: AppColors.white,
       edgeOffset: MediaQuery.viewPaddingOf(context).top,
-      onRefresh: _refresh,
+      onRefresh: context.read<DashboardCubit>().load,
       child: ListView(
         physics: const AlwaysScrollableScrollPhysics(
           parent: BouncingScrollPhysics(),
         ),
-        padding: EdgeInsets.fromLTRB(
-          AppSpacing.lg,
-          MediaQuery.viewPaddingOf(context).top + AppSpacing.sm,
-          AppSpacing.lg,
-          FloatingNavBar.clearance(context),
-        ),
+        padding: EdgeInsets.only(bottom: FloatingNavBar.clearance(context)),
         children: [
-          Reveal(
-            child: HomeTopBar(
-              name: widget.parentName,
-              alerts: alerts,
-              onBell: () => showSoonSheet(
-                context,
-                icon: CupertinoIcons.bell_fill,
-                tone: BadgeTone.orange,
-                title: 'Signallar'.tr,
-                text:
-                    'Xavfli sayt, yangi ilova yoki vaqt so‘rovi bo‘lsa, '
-                            'darhol bilib olasiz.'
-                        .tr,
-              ),
-              onAvatar: widget.onOpenSettings,
-            ),
-          ),
-          Reveal(order: 1, child: _Hero(name: first)),
-          Reveal(
-            order: 2,
-            // Farzandlarning bugungi umumiy holati (ota-ona telefonining
-            // o'zi emas).
-            child: BlocBuilder<DashboardCubit, DashboardState>(
-              builder: (context, state) {
-                if (state is! DashboardLoaded) {
-                  return _TodayPanel(
-                    minutes: state is DashboardLoading ? null : 0,
-                    limit: null,
-                    apps: const [],
-                    onOpenApps: _openMyApps,
-                  );
-                }
-                final sums = [
-                  for (final c in state.children)
-                    if (state.summaries[c.id] case final s?)
-                      if (s.paired) s,
-                ];
-                final byApp = <String, AppUsage>{};
-                for (final s in sums) {
-                  for (final a in s.topApps) {
-                    final key = a.packageName ?? a.name;
-                    final prev = byApp[key];
-                    byApp[key] = AppUsage(
-                      name: a.name,
-                      minutes: (prev?.minutes ?? 0) + a.minutes,
-                      packageName: a.packageName,
-                      iconBase64: a.iconBase64 ?? prev?.iconBase64,
-                    );
-                  }
-                }
-                final apps = byApp.values.where((a) => a.minutes >= 1).toList()
-                  ..sort((a, b) => b.minutes.compareTo(a.minutes));
-                final limits = [
-                  for (final s in sums)
-                    if (s.limitMinutes case final l? when l > 0) l,
-                ];
-                return _TodayPanel(
-                  minutes: sums.fold<int>(0, (n, s) => n + s.screenTimeMinutes),
-                  limit: limits.length == sums.length && limits.isNotEmpty
-                      ? limits.fold<int>(0, (n, l) => n + l)
-                      : null,
-                  apps: apps,
-                  onOpenApps: state.children.isEmpty
-                      ? _openMyApps
-                      : () => _openChild(state.children.first),
-                );
-              },
-            ),
-          ),
-          const SizedBox(height: AppSpacing.xl),
-          const TimeRequestsSection(),
-          Reveal(
-            order: 4,
-            child: _ChildrenHeader(onAdd: () => startAddChild(context)),
-          ),
-          const SizedBox(height: AppSpacing.md),
-          BlocBuilder<DashboardCubit, DashboardState>(
-            builder: (context, state) => switch (state) {
-              DashboardLoading() => const Padding(
-                padding: EdgeInsets.all(AppSpacing.xl),
-                child: CupertinoActivityIndicator(radius: 13),
-              ),
-              DashboardError() => _InfoCard(
-                icon: CupertinoIcons.wifi_slash,
-                tone: BadgeTone.orange,
-                title: 'Ma’lumot yuklanmadi'.tr,
-                text: 'Internet aloqasini tekshirib, qayta urinib ko‘ring.'.tr,
-                action: 'Qayta urinish'.tr,
-                onAction: context.read<DashboardCubit>().load,
-              ),
-              DashboardEmpty() => _InfoCard(
-                icon: CupertinoIcons.person_badge_plus_fill,
-                tone: BadgeTone.blue,
-                title: 'Farzandingizni qo‘shing'.tr,
-                text:
-                    'Farzandingiz telefonidagi kodni kiriting — bugun '
-                            'qancha vaqt ishlatgani shu yerda ko‘rinadi.'
-                        .tr,
-                action: 'Farzand qo‘shish'.tr,
-                onAction: () => startAddChild(context),
-              ),
-              DashboardLoaded() => Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  for (final (i, c) in state.children.indexed) ...[
-                    if (i > 0) const SizedBox(height: AppSpacing.md),
-                    Reveal(
-                      order: 5 + i,
-                      child: _ChildCard(
-                        profile: c,
-                        index: i,
-                        summary: state.summaries[c.id],
-                        onTap: () => _openChild(c),
-                      ),
-                    ),
-                  ],
-                ],
-              ),
-            },
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-/// Oila rasmi va salomlashish.
-class _Hero extends StatelessWidget {
-  const _Hero({required this.name});
-
-  final String? name;
-
-  @override
-  Widget build(BuildContext context) {
-    final n = name;
-    return SizedBox(
-      height: 168,
-      child: Row(
-        children: [
-          Expanded(
-            flex: 13,
-            child: Image.asset(
-              'assets/images/family.png',
-              fit: BoxFit.contain,
-              alignment: Alignment.bottomLeft,
-            ),
-          ),
-          const SizedBox(width: AppSpacing.sm),
-          Expanded(
-            flex: 10,
+          NavyHeader(
             child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              crossAxisAlignment: CrossAxisAlignment.start,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Text(
-                  'Assalomu alaykum,'.tr,
-                  style: AppTypography.body.copyWith(color: AppColors.slate),
+                HomeTopBar(
+                  name: parentName,
+                  greet: true,
+                  onDark: true,
+                  alerts: alerts,
+                  onBell: () => _openAlerts(context),
+                  onAvatar: onOpenSettings,
                 ),
-                const SizedBox(height: 2),
-                FittedBox(
-                  fit: BoxFit.scaleDown,
-                  alignment: Alignment.centerLeft,
-                  child: Text(
-                    n == null || n.isEmpty ? 'Xush kelibsiz!'.tr : '$n!',
-                    style: AppTypography.h1.copyWith(
-                      fontSize: 30,
-                      fontWeight: FontWeight.w800,
+                const SizedBox(height: AppSpacing.lg),
+                BlocBuilder<DashboardCubit, DashboardState>(
+                  builder: (context, state) => state is DashboardLoaded
+                      ? _FamilyToday(state: state)
+                      : Text(
+                          'Farzandlaringizning bugungi ekran vaqti'.tr,
+                          style: AppTypography.bodySmall.copyWith(
+                            color: AppColors.onNavySoft,
+                          ),
+                        ),
+                ),
+              ],
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                const TimeRequestsSection(),
+                const SizedBox(height: AppSpacing.md),
+                BlocBuilder<DashboardCubit, DashboardState>(
+                  builder: (context, state) => switch (state) {
+                    DashboardLoading() => const Padding(
+                      padding: EdgeInsets.all(AppSpacing.xl),
+                      child: CupertinoActivityIndicator(radius: 13),
                     ),
-                  ),
+                    DashboardError() => _InfoCard(
+                      icon: CupertinoIcons.wifi_slash,
+                      tone: BadgeTone.orange,
+                      title: 'Ma’lumot yuklanmadi'.tr,
+                      text:
+                          'Internet aloqasini tekshirib, qayta urinib ko‘ring.'
+                              .tr,
+                      action: 'Qayta urinish'.tr,
+                      onAction: context.read<DashboardCubit>().load,
+                    ),
+                    DashboardEmpty() => _InfoCard(
+                      icon: CupertinoIcons.person_badge_plus_fill,
+                      tone: BadgeTone.blue,
+                      title: 'Farzandingizni qo‘shing'.tr,
+                      text:
+                          'Farzandingiz telefonidagi kodni kiriting — bugun '
+                                  'qancha vaqt ishlatgani shu yerda ko‘rinadi.'
+                              .tr,
+                      action: 'Farzand qo‘shish'.tr,
+                      onAction: () => startAddChild(context),
+                    ),
+                    DashboardLoaded() => Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        for (final (i, c) in state.children.indexed) ...[
+                          if (i > 0) const SizedBox(height: AppSpacing.md),
+                          Reveal(
+                            order: 5 + i,
+                            child: _ChildCard(
+                              profile: c,
+                              index: i,
+                              summary: state.summaries[c.id],
+                              onTap: () => _openChild(context, c),
+                              onLocation: () => _openLocation(context, c),
+                            ),
+                          ),
+                        ],
+                      ],
+                    ),
+                  },
                 ),
+                BlocBuilder<DashboardCubit, DashboardState>(
+                  builder: (context, state) =>
+                      state is DashboardLoaded &&
+                          state.summaries.values.any(
+                            (s) => s.screenTimeMinutes > 0,
+                          )
+                      ? Padding(
+                          padding: const EdgeInsets.only(top: AppSpacing.xxl),
+                          child: _TodayByCategory(state: state),
+                        )
+                      : const SizedBox.shrink(),
+                ),
+                const SizedBox(height: AppSpacing.md),
+                _AddChildRow(onAdd: () => startAddChild(context)),
               ],
             ),
           ),
@@ -343,85 +212,176 @@ class _Hero extends StatelessWidget {
   }
 }
 
-class _Pill extends StatelessWidget {
-  const _Pill({
-    required this.icon,
-    required this.label,
-    required this.color,
-    required this.background,
-  });
-
-  final IconData icon;
-  final String label;
-  final Color color;
-  final Color background;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
-      decoration: BoxDecoration(color: background, borderRadius: AppRadii.pill),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(icon, size: 15, color: color),
-          const SizedBox(width: 4),
-          Flexible(
-            child: Text(
-              label,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: AppTypography.caption.copyWith(
-                color: color,
-                fontSize: 12.5,
-                fontWeight: FontWeight.w700,
-              ),
-            ),
-          ),
-        ],
+void _openLocation(BuildContext context, ChildProfile profile) {
+  final repo = context.read<LocationRepository>();
+  unawaited(
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => LocationPage(
+          childId: profile.id,
+          childName: profile.name,
+          avatar: profile.avatar,
+          repo: repo,
+        ),
       ),
-    );
-  }
+    ),
+  );
 }
 
-class _ChildrenHeader extends StatelessWidget {
-  const _ChildrenHeader({required this.onAdd});
+/// Farzandning hozirgi holati bitta so'zda; eng muhimi birinchi.
+enum _Status { unknown, unpaired, locked, guardOff, over, near, ok, noLimit }
 
-  final VoidCallback onAdd;
+_Status _statusOf(ChildProfile c, DashboardSummary? s) {
+  if (c.lastSeenMinutes == null) return _Status.unpaired;
+  if (s == null) return _Status.unknown;
+  if (!s.paired) return _Status.unpaired;
+  if (!s.guardOn) return _Status.guardOff;
+  if (isLocked(s.lockedUntil)) return _Status.locked;
+  final limit = s.limitMinutes ?? 0;
+  if (limit == 0) return _Status.noLimit;
+  if (s.screenTimeMinutes >= limit) return _Status.over;
+  return s.screenTimeMinutes >= limit * 0.8 ? _Status.near : _Status.ok;
+}
+
+/// Matni, matn rangi va foni.
+(String, Color, Color) _statusLook(_Status s) => switch (s) {
+  _Status.unknown => ('Yuklanmoqda…'.tr, AppColors.slate, AppColors.segment),
+  _Status.unpaired => ('Ulanmagan'.tr, AppColors.slate, AppColors.segment),
+  _Status.locked => (
+    'Qulflangan'.tr,
+    AppColors.brandBlue,
+    AppColors.periwinkle,
+  ),
+  _Status.guardOff => (
+    'Himoya o‘chiq'.tr,
+    AppColors.crimson,
+    AppColors.crimsonSoft,
+  ),
+  _Status.over => ('Limit tugadi'.tr, AppColors.crimson, AppColors.crimsonSoft),
+  _Status.near => ('Oz qoldi'.tr, AppColors.warnText, AppColors.warnSoft),
+  _Status.ok => ('Me’yorda'.tr, AppColors.mintText, AppColors.greenSoft),
+  _Status.noLimit => ('Limitsiz'.tr, AppColors.slate, AppColors.segment),
+};
+
+/// Bosh sahifaning asosiy javobi: farzandlar joyidami, bugun jami qancha
+/// vaqt o'tdi va kunning qaysi soatlarida.
+class _FamilyToday extends StatelessWidget {
+  const _FamilyToday({required this.state});
+
+  final DashboardLoaded state;
 
   @override
   Widget build(BuildContext context) {
-    return Row(
+    final statuses = [
+      for (final c in state.children) _statusOf(c, state.summaries[c.id]),
+    ];
+    final care = statuses
+        .where((s) => s == _Status.guardOff || s == _Status.over)
+        .length;
+    final blind = statuses.any(
+      (s) => s == _Status.unknown || s == _Status.unpaired,
+    );
+    final hours = <int, int>{};
+    for (final s in state.summaries.values) {
+      for (final h in s.hours) {
+        hours[h.hour] = (hours[h.hour] ?? 0) + h.total;
+      }
+    }
+    final total = hours.values.fold(0, (n, m) => n + m);
+    final (icon, title, color) = care > 0
+        ? (
+            CupertinoIcons.exclamationmark_triangle,
+            trf('{0} ta farzandga e’tibor kerak', [care]),
+            const Color(0xFFFFC27A),
+          )
+        : blind
+        ? (
+            CupertinoIcons.info_circle,
+            'Ma’lumot to‘liq emas'.tr,
+            AppColors.onNavySoft,
+          )
+        : (
+            CupertinoIcons.checkmark_shield,
+            'Hammasi joyida'.tr,
+            const Color(0xFF6FE3A5),
+          );
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Expanded(
+        Text(
+          'Bugun jami ekran vaqti'.tr,
+          style: AppTypography.bodySmall.copyWith(color: AppColors.onNavySoft),
+        ),
+        FittedBox(
+          fit: BoxFit.scaleDown,
+          alignment: Alignment.centerLeft,
           child: Text(
-            'Farzandlar'.tr,
-            style: AppTypography.h2.copyWith(fontWeight: FontWeight.w800),
+            formatMinutes(total),
+            style: AppTypography.display.copyWith(
+              color: AppColors.onBrand,
+              fontSize: 44,
+              height: 1.15,
+            ),
           ),
         ),
-        Pressable(
-          onTap: onAdd,
-          scale: 0.94,
-          semanticLabel: 'Farzand qo‘shish'.tr,
-          child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-            decoration: BoxDecoration(
-              color: AppColors.periwinkle,
-              borderRadius: AppRadii.pill,
-            ),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Icon(CupertinoIcons.add, size: 18, color: AppColors.brandBlue),
-                const SizedBox(width: 4),
-                Text(
-                  'Qo‘shish'.tr,
-                  style: AppTypography.bodySmall.copyWith(
-                    color: AppColors.brandBlue,
-                    fontWeight: FontWeight.w700,
-                  ),
+        const SizedBox(height: AppSpacing.xs),
+        Row(
+          children: [
+            Icon(icon, size: 18, color: color),
+            const SizedBox(width: 6),
+            Expanded(
+              child: Text(
+                title,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: AppTypography.bodySmall.copyWith(
+                  color: color,
+                  fontWeight: FontWeight.w600,
                 ),
-              ],
+              ),
+            ),
+          ],
+        ),
+        if (total > 0) ...[
+          const SizedBox(height: AppSpacing.lg),
+          HourBars(
+            minutes: hours,
+            height: 56,
+            color: AppColors.onNavyBlue,
+            labelColor: AppColors.onNavySoft,
+            trackColor: AppColors.onBrand.withValues(alpha: 0.14),
+          ),
+        ],
+      ],
+    );
+  }
+}
+
+/// Barcha farzandlar bo'yicha bugungi vaqt turlari.
+class _TodayByCategory extends StatelessWidget {
+  const _TodayByCategory({required this.state});
+
+  final DashboardLoaded state;
+
+  @override
+  Widget build(BuildContext context) {
+    int sum(int Function(DashboardSummary) f) =>
+        state.summaries.values.fold(0, (n, s) => n + f(s));
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text(
+          'Bugun nimaga ketdi'.tr,
+          style: AppTypography.h3.copyWith(fontWeight: FontWeight.w700),
+        ),
+        const SizedBox(height: AppSpacing.md),
+        BentoCard(
+          child: CategoryShares(
+            parts: usageCategories(
+              social: sum((s) => s.socialMinutes),
+              games: sum((s) => s.gamesMinutes),
+              video: sum((s) => s.videoMinutes),
+              other: sum((s) => s.otherMinutes),
             ),
           ),
         ),
@@ -430,688 +390,130 @@ class _ChildrenHeader extends StatelessWidget {
   }
 }
 
-/// Karta sarlavhasi: ixtiyoriy belgi, matn va ">".
+class _AddChildRow extends StatelessWidget {
+  const _AddChildRow({required this.onAdd});
+
+  final VoidCallback onAdd;
+
+  @override
+  Widget build(BuildContext context) {
+    return BentoCard(
+      onTap: onAdd,
+      child: Row(
+        children: [
+          const IconBadge(icon: CupertinoIcons.person_badge_plus, size: 44),
+          const SizedBox(width: AppSpacing.md),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Farzand qo‘shish'.tr,
+                  style: AppTypography.body.copyWith(
+                    fontSize: 16,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                Text(
+                  'Telefonidagi 6 belgili kod bilan'.tr,
+                  style: AppTypography.caption,
+                ),
+              ],
+            ),
+          ),
+          Icon(CupertinoIcons.chevron_right, size: 16, color: AppColors.muted),
+        ],
+      ),
+    );
+  }
+}
+
+class _StatusTag extends StatelessWidget {
+  const _StatusTag(this.status);
+
+  final _Status status;
+
+  @override
+  Widget build(BuildContext context) {
+    final (label, color, background) = _statusLook(status);
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+      decoration: BoxDecoration(color: background, borderRadius: AppRadii.pill),
+      child: Text(
+        label,
+        maxLines: 1,
+        style: AppTypography.caption.copyWith(
+          color: color,
+          fontWeight: FontWeight.w700,
+        ),
+      ),
+    );
+  }
+}
+
+/// Karta sarlavhasi va ixtiyoriy ">".
 class _Header extends StatelessWidget {
-  const _Header({required this.title, this.icon, this.chevron = true});
+  const _Header({required this.title, this.chevron = true});
 
   final String title;
-  final IconData? icon;
   final bool chevron;
 
   @override
   Widget build(BuildContext context) {
-    final i = icon;
     return Row(
       children: [
-        if (i != null) ...[
-          Container(
-            width: 28,
-            height: 28,
-            decoration: BoxDecoration(
-              color: AppColors.periwinkle,
-              borderRadius: BorderRadius.circular(9),
-            ),
-            child: Icon(i, size: 16, color: AppColors.brandBlue),
-          ),
-          const SizedBox(width: AppSpacing.sm),
-        ],
         Expanded(
           child: Text(
             title,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
             style: AppTypography.h3.copyWith(
-              fontSize: 15,
+              fontSize: 17,
               fontWeight: FontWeight.w700,
             ),
           ),
         ),
         if (chevron)
-          Icon(CupertinoIcons.chevron_right, size: 16, color: AppColors.ink),
+          Icon(CupertinoIcons.chevron_right, size: 16, color: AppColors.muted),
       ],
     );
   }
 }
 
-/// Bosh sahifadagi "Bugungi holat": L shaklidagi karta (chapda o'lchagich,
-/// pastda butun kenglikdagi holat qatori), o'ng yuqori o'yiqda alohida
-/// "Eng ko'p ishlatilgan" kartasi (2 ta ilova).
-class _TodayPanel extends StatelessWidget {
-  const _TodayPanel({
-    required this.minutes,
-    required this.limit,
-    required this.apps,
-    required this.onOpenApps,
-  });
-
-  /// null — hali yuklanmagan.
-  final int? minutes;
-
-  /// null — limit qo'yilmagan (cheklanmagan).
-  final int? limit;
-  final List<AppUsage> apps;
-  final VoidCallback onOpenApps;
-
-  @override
-  Widget build(BuildContext context) {
-    final m = minutes;
-    final l = limit == null || limit == 0 ? null : limit;
-    const gap = AppSpacing.sm + 2;
-    const pad = AppSpacing.md;
-    return LayoutBuilder(
-      builder: (context, c) {
-        final w = c.maxWidth;
-        final leftW = (w - gap) / 2;
-        final gaugeW = math.min<double>(leftW - pad * 2, 190);
-        // Yuqori qism balandligi: sarlavha + o'lchagich, ilovalar kartasi
-        // ham shu balandlikda.
-        final topH = math.max<double>(
-          pad + 28 + pad + gaugeW * 0.62 + pad,
-          184,
-        );
-        return Stack(
-          children: [
-            // "Bugungi holat": L shaklidagi karta — o'ng yuqori burchakda
-            // "Eng ko'p ishlatilgan" uchun egri chiziqli o'yiq.
-            Positioned.fill(
-              child: DecoratedBox(
-                decoration: ShapeDecoration(
-                  color: AppColors.white,
-                  shadows: AppShadows.card,
-                  shape: _NotchedCardBorder(
-                    notchWidth: w - leftW,
-                    notchHeight: topH + gap,
-                  ),
-                ),
-              ),
-            ),
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                SizedBox(
-                  height: topH,
-                  child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      SizedBox(
-                        width: leftW,
-                        child: Padding(
-                          padding: const EdgeInsets.fromLTRB(pad, pad, pad, 0),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.stretch,
-                            children: [
-                              _Header(
-                                title: 'Bugungi holat'.tr,
-                                icon: CupertinoIcons.device_phone_portrait,
-                                chevron: false,
-                              ),
-                              Expanded(
-                                child: Center(
-                                  child: SizedBox(
-                                    width: gaugeW,
-                                    child: _TimeGauge(minutes: m, limit: l),
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
-                      const SizedBox(width: gap),
-                      Expanded(
-                        child: _TopTwoApps(
-                          apps: apps,
-                          totalMinutes: m ?? 0,
-                          onTap: onOpenApps,
-                          empty: 'Bugun hali ilova ishlatilmagan'.tr,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(pad, gap + pad, pad, pad),
-                  child: _statusStrip(m, l),
-                ),
-              ],
-            ),
-          ],
-        );
-      },
-    );
-  }
-
-  Widget _statusStrip(int? m, int? l) {
-    if (l == null) {
-      return _StatusStrip(
-        icon: CupertinoIcons.checkmark_alt_circle_fill,
-        title: 'Normal'.tr,
-        text: 'Cheklanmagan'.tr,
-        color: AppColors.mintText,
-        background: AppColors.greenSoft,
-      );
-    }
-    final used = m ?? 0;
-    if (used >= l) {
-      return _StatusStrip(
-        icon: CupertinoIcons.exclamationmark_circle_fill,
-        title: 'Limit tugadi'.tr,
-        text: used == l ? 'Vaqt tugadi'.tr : '',
-        bold: used == l ? null : formatMinutes(used - l),
-        after: used == l ? '' : ' ortiq'.tr,
-        color: AppColors.crimson,
-        background: AppColors.crimsonSoft,
-      );
-    }
-    final near = used >= l * 0.8;
-    return _StatusStrip(
-      icon: near
-          ? CupertinoIcons.exclamationmark_circle_fill
-          : CupertinoIcons.checkmark_alt_circle_fill,
-      title: near ? 'Oz qoldi'.tr : 'Normal'.tr,
-      text: 'Yana '.tr,
-      bold: formatMinutes(l - used),
-      after: ' qoldi'.tr,
-      color: near ? AppColors.chartVideo : AppColors.mintText,
-      background: near ? AppColors.warnSoft : AppColors.greenSoft,
-    );
-  }
-}
-
-/// Yarim doira o'lchagich: juft chiziqchalardan iborat yoy, markazda bugungi
-/// vaqt. Vaqt o'tgan sari chiziqchalar ko'kdan qizilgacha rang bilan to'ladi,
-/// qolgani rangsiz. Limit bo'lsa yoy limitdan foizni, bo'lmasa 6 soatlik
-/// shartli shkalani ko'rsatadi.
-class _TimeGauge extends StatelessWidget {
-  const _TimeGauge({required this.minutes, required this.limit});
-
-  static const _scale = 6 * 60;
-
-  final int? minutes;
-  final int? limit;
-
-  @override
-  Widget build(BuildContext context) {
-    final m = minutes;
-    final l = limit;
-    final value = m == null ? 0.0 : m / (l ?? _scale);
-    return AspectRatio(
-      aspectRatio: 1 / 0.62,
-      child: CustomPaint(
-        painter: _GaugePainter(value: value.clamp(0, 1).toDouble()),
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(18, 0, 18, 0),
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.end,
-            children: [
-              FittedBox(
-                fit: BoxFit.scaleDown,
-                child: Text(
-                  m == null ? '—' : formatMinutes(m),
-                  style: AppTypography.h1.copyWith(
-                    fontSize: 22,
-                    height: 1.1,
-                    fontWeight: FontWeight.w800,
-                    letterSpacing: -0.6,
-                  ),
-                ),
-              ),
-              const SizedBox(height: 2),
-              FittedBox(
-                fit: BoxFit.scaleDown,
-                child: Text(
-                  l == null || m == null
-                      ? 'Ekran vaqti'.tr
-                      : trf('Limitning {0}%', [(m * 100 / l).round()]),
-                  style: AppTypography.caption.copyWith(
-                    fontSize: 11.5,
-                    color: AppColors.slate,
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _GaugePainter extends CustomPainter {
-  const _GaugePainter({required this.value});
-
-  final double value;
-
-  static const _segments = 11;
-  static Color get _empty => AppColors.hairline;
-
-  /// Yoy bo'ylab rang: ilova ko'ki → yashil → sariq → to'q sariq → qizil.
-  static List<(double, Color)> get _stops => [
-    (0.0, AppColors.brandBlue),
-    (0.3, const Color(0xFF22C55E)),
-    (0.55, const Color(0xFFFACC15)),
-    (0.78, const Color(0xFFF97316)),
-    (1.0, const Color(0xFFEF4444)),
-  ];
-
-  static Color _colorAt(double t) {
-    for (var i = 1; i < _stops.length; i++) {
-      final (b, cb) = _stops[i];
-      final (a, ca) = _stops[i - 1];
-      if (t <= b) return Color.lerp(ca, cb, (t - a) / (b - a))!;
-    }
-    return _stops.last.$2;
-  }
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final stroke = size.width * 0.032;
-    final outer = size.width / 2 - stroke;
-    final inner = outer - stroke * 2.3;
-    final center = Offset(size.width / 2, outer + stroke);
-    const step = math.pi / _segments;
-    const gapAngle = step * 0.32;
-    // Kamida bitta chiziqcha bo'yaladi, agar vaqt bor bo'lsa.
-    final filled = value <= 0 ? 0 : math.max(1, (value * _segments).round());
-    for (var i = 0; i < _segments; i++) {
-      final start = math.pi + i * step + gapAngle / 2;
-      final paint = Paint()
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = stroke
-        ..strokeCap = StrokeCap.round
-        ..color = i < filled ? _colorAt(i / (_segments - 1)) : _empty;
-      for (final r in [outer, inner]) {
-        canvas.drawArc(
-          Rect.fromCircle(center: center, radius: r),
-          start,
-          step - gapAngle,
-          false,
-          paint,
-        );
-      }
-    }
-  }
-
-  @override
-  bool shouldRepaint(_GaugePainter old) => old.value != value;
-}
-
-/// Karta shakli: o'ng yuqori burchagida o'yiq bor (L shakli), hamma
-/// burchaklar — ichki burchak ham — yumaloq.
-class _NotchedCardBorder extends ShapeBorder {
-  const _NotchedCardBorder({
-    required this.notchWidth,
-    required this.notchHeight,
-  });
-
-  final double notchWidth;
-  final double notchHeight;
-
-  static const _r = 24.0;
-  static const _inner = 18.0;
-
-  @override
-  EdgeInsetsGeometry get dimensions => EdgeInsets.zero;
-
-  @override
-  Path getInnerPath(Rect rect, {TextDirection? textDirection}) =>
-      getOuterPath(rect, textDirection: textDirection);
-
-  @override
-  Path getOuterPath(Rect rect, {TextDirection? textDirection}) {
-    final l = rect.left;
-    final t = rect.top;
-    final r = rect.right;
-    final b = rect.bottom;
-    final x = r - notchWidth;
-    final y = t + notchHeight;
-    const k = Radius.circular(_r);
-    const ki = Radius.circular(_inner);
-    return Path()
-      ..moveTo(l + _r, t)
-      ..lineTo(x - _r, t)
-      ..arcToPoint(Offset(x, t + _r), radius: k)
-      ..lineTo(x, y - _inner)
-      ..arcToPoint(Offset(x + _inner, y), radius: ki, clockwise: false)
-      ..lineTo(r - _r, y)
-      ..arcToPoint(Offset(r, y + _r), radius: k)
-      ..lineTo(r, b - _r)
-      ..arcToPoint(Offset(r - _r, b), radius: k)
-      ..lineTo(l + _r, b)
-      ..arcToPoint(Offset(l, b - _r), radius: k)
-      ..lineTo(l, t + _r)
-      ..arcToPoint(Offset(l + _r, t), radius: k)
-      ..close();
-  }
-
-  @override
-  void paint(Canvas canvas, Rect rect, {TextDirection? textDirection}) {}
-
-  @override
-  ShapeBorder scale(double t) => _NotchedCardBorder(
-    notchWidth: notchWidth * t,
-    notchHeight: notchHeight * t,
-  );
-}
-
-/// "Eng ko'p ishlatilgan": alohida karta, 2 ta ilova plitkasi.
-class _TopTwoApps extends StatelessWidget {
-  const _TopTwoApps({
-    required this.apps,
-    required this.totalMinutes,
-    required this.onTap,
-    required this.empty,
-  });
-
-  final List<AppUsage> apps;
-  final int totalMinutes;
-  final VoidCallback onTap;
-  final String empty;
-
-  /// Plitka ranglari belgidan olinadi; rang topilmasa — oq fon, ko'k chiziq.
-  static (Color, Color, Color) _toneOf(Color? accent) => accent == null
-      ? (AppColors.white, AppColors.brandBlue, AppColors.periwinkle)
-      : (
-          Color.alphaBlend(accent.withValues(alpha: 0.08), AppColors.white),
-          accent,
-          Color.alphaBlend(accent.withValues(alpha: 0.16), AppColors.white),
-        );
-
-  @override
-  Widget build(BuildContext context) {
-    final top = apps.where((a) => a.minutes > 0).take(2).toList();
-    final total = math.max(totalMinutes, top.fold(0, (n, a) => n + a.minutes));
-    int percent(AppUsage a) => total == 0 ? 0 : a.minutes * 100 ~/ total;
-    return Pressable(
-      onTap: onTap,
-      semanticLabel: 'Eng ko‘p ishlatilgan ilovalar'.tr,
-      child: Container(
-        padding: const EdgeInsets.all(AppSpacing.sm + 4),
-        decoration: BoxDecoration(
-          color: AppColors.white,
-          borderRadius: BentoCard.radius,
-          boxShadow: AppShadows.card,
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            _Header(title: 'Eng ko‘p ishlatilgan'.tr),
-            const SizedBox(height: AppSpacing.sm),
-            if (top.isEmpty)
-              Expanded(
-                child: Center(
-                  child: Text(
-                    empty,
-                    textAlign: TextAlign.center,
-                    style: AppTypography.caption.copyWith(
-                      color: AppColors.slate,
-                    ),
-                  ),
-                ),
-              )
-            else
-              for (final (i, a) in top.indexed) ...[
-                if (i > 0) const SizedBox(height: 6),
-                Expanded(
-                  child: IconAccentBuilder(
-                    iconBase64: a.iconBase64,
-                    builder: (context, accent) => _MiniAppTile(
-                      app: a,
-                      percent: percent(a),
-                      tone: _toneOf(accent),
-                    ),
-                  ),
-                ),
-              ],
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-/// Ixcham ilova plitkasi: belgi, nom, "23 daq · 85%" va chiziq.
-class _MiniAppTile extends StatelessWidget {
-  const _MiniAppTile({
-    required this.app,
-    required this.percent,
-    required this.tone,
-  });
-
-  final AppUsage app;
-  final int percent;
-
-  /// (fon, asosiy rang, chiziq foni).
-  final (Color, Color, Color) tone;
-
-  @override
-  Widget build(BuildContext context) {
-    final (bg, fg, track) = tone;
-    return Container(
-      padding: const EdgeInsets.fromLTRB(8, 8, 8, 8),
-      decoration: BoxDecoration(
-        color: bg,
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: fg.withValues(alpha: 0.12)),
-      ),
-      child: Row(
-        children: [
-          AppIcon(name: app.name, iconBase64: app.iconBase64, size: 30),
-          const SizedBox(width: 7),
-          Expanded(
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Text(
-                  app.name,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: AppTypography.caption.copyWith(
-                    color: AppColors.ink,
-                    fontSize: 12.5,
-                    fontWeight: FontWeight.w700,
-                    height: 1.2,
-                  ),
-                ),
-                Text.rich(
-                  TextSpan(
-                    text: formatMinutes(app.minutes),
-                    children: [
-                      TextSpan(
-                        text: '  $percent%',
-                        style: TextStyle(
-                          color: fg,
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
-                    ],
-                  ),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: AppTypography.caption.copyWith(
-                    fontSize: 11,
-                    height: 1.3,
-                  ),
-                ),
-                const SizedBox(height: 4),
-                ProgressLine(
-                  value: percent / 100,
-                  height: 4,
-                  color: fg,
-                  track: track,
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _StatusStrip extends StatelessWidget {
-  const _StatusStrip({
-    required this.icon,
-    required this.title,
-    required this.text,
-    required this.color,
-    required this.background,
-    this.bold,
-    this.after = '',
-  });
-
-  final IconData icon;
-  final String title;
-  final String text;
-  final String? bold;
-  final String after;
-  final Color color;
-  final Color background;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(
-        horizontal: AppSpacing.sm,
-        vertical: 8,
-      ),
-      decoration: BoxDecoration(
-        color: background,
-        borderRadius: BorderRadius.circular(12),
-      ),
-      child: FittedBox(
-        fit: BoxFit.scaleDown,
-        alignment: Alignment.centerLeft,
-        child: Row(
-          children: [
-            Icon(icon, size: 17, color: color),
-            const SizedBox(width: 5),
-            Text(
-              title,
-              style: AppTypography.caption.copyWith(
-                color: color,
-                fontSize: 12.5,
-                fontWeight: FontWeight.w800,
-              ),
-            ),
-            Container(
-              width: 1,
-              height: 14,
-              margin: const EdgeInsets.symmetric(horizontal: 7),
-              color: color.withValues(alpha: 0.3),
-            ),
-            Text.rich(
-              TextSpan(
-                text: text,
-                children: [
-                  if (bold != null)
-                    TextSpan(
-                      text: bold,
-                      style: TextStyle(
-                        color: AppColors.ink,
-                        fontWeight: FontWeight.w800,
-                      ),
-                    ),
-                  TextSpan(text: after),
-                ],
-              ),
-              style: AppTypography.caption.copyWith(
-                fontSize: 11.5,
-                color: AppColors.slate,
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-/// Avatar atrofidagi halqa: yashil — me'yorda, to'q sariq — limitga yaqin.
-class _RingAvatar extends StatelessWidget {
-  const _RingAvatar({
-    required this.name,
-    required this.avatar,
-    required this.index,
-    required this.color,
-  });
-
-  static const double size = 50;
-
-  final String name;
-  final String avatar;
-  final int index;
-  final Color color;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.all(2.5),
-      decoration: BoxDecoration(
-        shape: BoxShape.circle,
-        border: Border.all(color: color, width: 2.5),
-      ),
-      child: ChildAvatar(
-        avatar: avatar,
-        name: name,
-        size: size,
-        tone: PersonAvatar.toneAt(index),
-      ),
-    );
-  }
-}
-
-Color _statusColor(ChildProfile c, DashboardSummary? s) {
-  if (c.lastSeenMinutes == null) return AppColors.hairline;
-  final limit = s?.limitMinutes;
-  if (s != null && limit != null && limit > 0) {
-    if (s.screenTimeMinutes >= limit * 0.8) return AppColors.chartVideo;
-  }
-  return AppColors.green;
-}
-
-String _presenceLine(ChildProfile c, DashboardSummary? s) =>
-    [presenceLabel(c), if (s?.deviceName case final d?) d].join(' · ');
-
+/// Farzand kartasi: holat, bugungi vaqt limitga nisbatan, eng ko'p
+/// ishlatilgan ilovalar va ikki tezkor amal.
 class _ChildCard extends StatelessWidget {
   const _ChildCard({
     required this.profile,
     required this.index,
     required this.summary,
     required this.onTap,
+    required this.onLocation,
   });
 
   final ChildProfile profile;
   final int index;
   final DashboardSummary? summary;
   final VoidCallback onTap;
+  final VoidCallback onLocation;
 
   @override
   Widget build(BuildContext context) {
     final s = summary;
     final paired = profile.lastSeenMinutes != null;
-    final minutes = s?.screenTimeMinutes ?? 0;
-    final limit = s?.limitMinutes;
-    final ratio = minutes / (limit == null || limit == 0 ? 240 : limit);
+    final battery = s?.batteryPercent;
     return BentoCard(
       onTap: onTap,
-      padding: const EdgeInsets.fromLTRB(
-        AppSpacing.md + 2,
-        AppSpacing.md + 2,
-        AppSpacing.md,
-        AppSpacing.md + 2,
-      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Row(
             children: [
-              _RingAvatar(
-                name: profile.name,
+              ChildAvatar(
                 avatar: profile.avatar,
-                index: index,
-                color: _statusColor(profile, s),
+                name: profile.name,
+                size: 52,
+                tone: PersonAvatar.toneAt(index),
               ),
               const SizedBox(width: AppSpacing.md),
               Expanded(
@@ -1123,125 +525,127 @@ class _ChildCard extends StatelessWidget {
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: AppTypography.body.copyWith(
-                        fontSize: 16,
                         fontWeight: FontWeight.w700,
                       ),
                     ),
-                    const SizedBox(height: 3),
-                    Row(
-                      children: [
-                        Container(
-                          width: 8,
-                          height: 8,
-                          decoration: BoxDecoration(
-                            shape: BoxShape.circle,
-                            color: profile.isOnline
-                                ? AppColors.green
-                                : AppColors.chartOther,
-                          ),
-                        ),
-                        const SizedBox(width: 5),
-                        Expanded(
-                          child: Text(
-                            _presenceLine(profile, s),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: AppTypography.caption.copyWith(
-                              fontSize: 12.5,
+                    FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Row(
+                        children: [
+                          Container(
+                            width: 8,
+                            height: 8,
+                            decoration: BoxDecoration(
+                              shape: BoxShape.circle,
+                              color: profile.isOnline
+                                  ? AppColors.green
+                                  : AppColors.chartOther,
                             ),
                           ),
-                        ),
-                      ],
-                    ),
-                    if (s != null && s.topApps.isNotEmpty) ...[
-                      const SizedBox(height: 6),
-                      // Sig'ganicha (3 tagacha) ilova belgisi.
-                      LayoutBuilder(
-                        builder: (context, box) => Row(
-                          children: [
-                            for (final a in s.topApps.take(
-                              math.min(3, (box.maxWidth + 6) ~/ 28),
-                            ))
-                              Padding(
-                                padding: const EdgeInsets.only(right: 6),
-                                child: AppIcon(
-                                  name: a.name,
-                                  iconBase64: a.iconBase64,
-                                  size: 22,
-                                ),
+                          const SizedBox(width: 6),
+                          Text(
+                            presenceLabel(profile),
+                            style: AppTypography.caption,
+                          ),
+                          if (battery != null) ...[
+                            const SizedBox(width: AppSpacing.sm),
+                            Icon(
+                              battery <= 20
+                                  ? CupertinoIcons.battery_25_percent
+                                  : CupertinoIcons.battery_75_percent,
+                              size: 17,
+                              color: battery <= 20
+                                  ? AppColors.crimson
+                                  : AppColors.muted,
+                            ),
+                            const SizedBox(width: 3),
+                            Text(
+                              '$battery%',
+                              style: AppTypography.caption.copyWith(
+                                color: battery <= 20 ? AppColors.crimson : null,
                               ),
+                            ),
                           ],
-                        ),
+                        ],
                       ),
-                    ],
+                    ),
                   ],
                 ),
               ),
               const SizedBox(width: AppSpacing.sm),
-              if (paired)
-                Container(
-                  padding: const EdgeInsets.only(left: AppSpacing.md),
-                  decoration: BoxDecoration(
-                    border: Border(
-                      left: BorderSide(color: AppColors.hairline, width: 1.5),
-                    ),
-                  ),
-                  constraints: const BoxConstraints(maxWidth: 112),
-                  child: FittedBox(
-                    fit: BoxFit.scaleDown,
-                    alignment: Alignment.centerLeft,
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          formatMinutes(minutes),
-                          style: AppTypography.h3.copyWith(
-                            fontSize: 18,
-                            fontWeight: FontWeight.w800,
-                          ),
-                        ),
-                        Text('bugun'.tr, style: AppTypography.caption),
-                      ],
-                    ),
-                  ),
-                )
-              else
-                Text(
-                  'Ulash'.tr,
-                  style: AppTypography.bodySmall.copyWith(
-                    color: AppColors.brandBlue,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-              const SizedBox(width: AppSpacing.xs),
-              Icon(
-                CupertinoIcons.chevron_right,
-                size: 18,
-                color: AppColors.slate,
-              ),
+              _StatusTag(_statusOf(profile, s)),
             ],
           ),
-          if (paired) ...[
+          if (!paired) ...[
             const SizedBox(height: AppSpacing.md),
+            Text(
+              'Telefonni ulash uchun bosing'.tr,
+              style: AppTypography.bodySmall.copyWith(
+                color: AppColors.brandBlue,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ] else if (s != null) ...[
+            const SizedBox(height: AppSpacing.lg),
+            _TimeAndLimit(summary: s),
+            if (s.topApps.isNotEmpty) ...[
+              const SizedBox(height: AppSpacing.md),
+              Row(
+                children: [
+                  for (final a in s.topApps.take(3))
+                    Expanded(
+                      child: Row(
+                        children: [
+                          AppIcon(
+                            name: a.name,
+                            iconBase64: a.iconBase64,
+                            size: 24,
+                          ),
+                          const SizedBox(width: 6),
+                          Flexible(
+                            child: Text(
+                              formatMinutes(a.minutes),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: AppTypography.caption.copyWith(
+                                color: AppColors.slate,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                ],
+              ),
+            ],
+            const SizedBox(height: AppSpacing.lg),
             Row(
               children: [
                 Expanded(
-                  child: ProgressLine(
-                    value: ratio,
-                    over: limit != null && ratio > 1,
-                    height: 7,
-                    color: AppColors.brandBlue,
+                  child: HButton(
+                    label: 'Joylashuv'.tr,
+                    icon: CupertinoIcons.location_solid,
+                    variant: HButtonVariant.secondary,
+                    compact: true,
+                    onPressed: onLocation,
                   ),
                 ),
-                const SizedBox(width: AppSpacing.md),
-                Text(
-                  limit == null
-                      ? 'Limitsiz'.tr
-                      : trf('Limit: {0}', [formatLimit(limit)]),
-                  style: AppTypography.caption.copyWith(
-                    color: AppColors.ink,
-                    fontSize: 12,
-                    fontWeight: FontWeight.w600,
+                const SizedBox(width: AppSpacing.sm),
+                Expanded(
+                  child: HButton(
+                    label: isLocked(s.lockedUntil)
+                        ? 'Qulfni ochish'.tr
+                        : 'Qulflash'.tr,
+                    icon: isLocked(s.lockedUntil)
+                        ? CupertinoIcons.lock_open_fill
+                        : CupertinoIcons.lock_fill,
+                    variant: HButtonVariant.secondary,
+                    compact: true,
+                    onPressed: () => toggleLock(
+                      context,
+                      childId: profile.id,
+                      until: s.lockedUntil,
+                    ),
                   ),
                 ),
               ],
@@ -1252,6 +656,85 @@ class _ChildCard extends StatelessWidget {
     );
   }
 }
+
+/// "2 s 52 daq / 4 soat" va turlar chizig'i.
+class _TimeAndLimit extends StatelessWidget {
+  const _TimeAndLimit({required this.summary});
+
+  final DashboardSummary summary;
+
+  @override
+  Widget build(BuildContext context) {
+    final s = summary;
+    final used = s.screenTimeMinutes;
+    final limit = (s.limitMinutes ?? 0) == 0 ? null : s.limitMinutes;
+    final (text, color) = limit == null
+        ? (null, AppColors.slate)
+        : used >= limit
+        ? (trf('{0} ortiq', [formatMinutes(used - limit)]), AppColors.crimson)
+        : (trf('{0} qoldi', [formatMinutes(limit - used)]), AppColors.slate);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.baseline,
+          textBaseline: TextBaseline.alphabetic,
+          children: [
+            Expanded(
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: Alignment.centerLeft,
+                child: Text.rich(
+                  TextSpan(
+                    text: formatMinutes(used),
+                    style: AppTypography.h2.copyWith(
+                      fontSize: 26,
+                      height: 1.15,
+                      fontWeight: FontWeight.w800,
+                    ),
+                    children: [
+                      if (limit != null)
+                        TextSpan(
+                          text: ' / ${formatLimit(limit)}',
+                          style: AppTypography.bodySmall.copyWith(
+                            color: AppColors.muted,
+                            fontSize: 15,
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+            if (text != null) ...[
+              const SizedBox(width: AppSpacing.sm),
+              Text(
+                text,
+                style: AppTypography.bodySmall.copyWith(
+                  color: color,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ],
+          ],
+        ),
+        const SizedBox(height: AppSpacing.sm),
+        CategoryBar(
+          parts: _parts(s),
+          // Limit bo'lmasa, 8 soatga nisbatan.
+          total: limit ?? 480,
+        ),
+      ],
+    );
+  }
+}
+
+List<(String, Color, int)> _parts(DashboardSummary s) => usageCategories(
+  social: s.socialMinutes,
+  games: s.gamesMinutes,
+  video: s.videoMinutes,
+  other: s.otherMinutes,
+);
 
 class _InfoCard extends StatelessWidget {
   const _InfoCard({
@@ -1370,67 +853,97 @@ class ChildDetailPage extends StatelessWidget {
                     physics: const AlwaysScrollableScrollPhysics(
                       parent: BouncingScrollPhysics(),
                     ),
-                    padding: pushedPadding(context),
+                    padding: EdgeInsets.only(
+                      bottom:
+                          MediaQuery.viewPaddingOf(context).bottom +
+                          AppSpacing.xl,
+                    ),
                     children: [
-                      _DetailTopBar(
-                        title: 'Farzandim'.tr,
-                        onMenu: () => _showMenu(context, profile),
-                      ),
-                      const SizedBox(height: AppSpacing.sm),
-                      Reveal(
-                        child: _ProfileCard(
-                          profile: profile,
-                          index: index,
-                          summary: s,
+                      NavyHeader(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            _DetailTopBar(
+                              title: 'Farzandim'.tr,
+                              onMenu: () => _showMenu(context, profile),
+                            ),
+                            const SizedBox(height: AppSpacing.sm),
+                            PersonToday(
+                              profile: profile,
+                              index: index,
+                              summary: s,
+                            ),
+                          ],
                         ),
                       ),
-                      const SizedBox(height: AppSpacing.md),
-                      if (s == null)
-                        const Padding(
-                          padding: EdgeInsets.all(AppSpacing.xl),
-                          child: CupertinoActivityIndicator(),
-                        )
-                      else if (!s.paired)
-                        Reveal(
-                          order: 1,
-                          child: _NotPaired(
-                            childId: childId,
-                            name: profile.name,
-                          ),
-                        )
-                      else ...[
-                        TimeRequestsSection(childId: childId),
-                        if (!s.guardOn) ...[
-                          const Reveal(order: 1, child: _GuardOffCard()),
-                          const SizedBox(height: AppSpacing.md),
-                        ],
-                        Reveal(order: 1, child: _ScreenTimeHero(summary: s)),
-                        const SizedBox(height: AppSpacing.md),
-                        Reveal(
-                          order: 2,
-                          child: _ChildSections(
-                            childId: childId,
-                            apps: s.topApps,
-                            onOpenApps: () => _openApps(context),
-                          ),
+                      Padding(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: AppSpacing.lg,
                         ),
-                        const SizedBox(height: AppSpacing.md),
-                        Reveal(
-                          order: 4,
-                          child: _ChildActions(
-                            onOpenApps: () => _openApps(context),
-                            onOpenSchedules: () => _openSchedules(context),
-                          ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            if (s == null)
+                              const Padding(
+                                padding: EdgeInsets.all(AppSpacing.xl),
+                                child: CupertinoActivityIndicator(),
+                              )
+                            else if (!s.paired)
+                              Reveal(
+                                order: 1,
+                                child: _NotPaired(
+                                  childId: childId,
+                                  name: profile.name,
+                                ),
+                              )
+                            else ...[
+                              Reveal(
+                                child: _ChildActions(
+                                  locked: isLocked(s.lockedUntil),
+                                  onOpenApps: () => _openApps(context),
+                                  onOpenSchedules: () =>
+                                      _openSchedules(context),
+                                  onOpenLocation: () =>
+                                      _openLocation(context, profile),
+                                  onLock: () => toggleLock(
+                                    context,
+                                    childId: childId,
+                                    until: s.lockedUntil,
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(height: AppSpacing.md),
+                              TimeRequestsSection(childId: childId),
+                              if (!s.guardOn) ...[
+                                const Reveal(order: 1, child: _GuardOffCard()),
+                                const SizedBox(height: AppSpacing.md),
+                              ],
+                              if (isLocked(s.lockedUntil)) ...[
+                                BentoCard(
+                                  child: LockSection(
+                                    childId: childId,
+                                    until: s.lockedUntil,
+                                  ),
+                                ),
+                                const SizedBox(height: AppSpacing.md),
+                              ],
+                              Reveal(
+                                order: 1,
+                                child: _ScreenTimeHero(summary: s),
+                              ),
+                              const SizedBox(height: AppSpacing.xxl),
+                              Reveal(
+                                order: 4,
+                                child: _ChildSections(
+                                  childId: childId,
+                                  apps: s.topApps,
+                                  onOpenApps: () => _openApps(context),
+                                ),
+                              ),
+                            ],
+                          ],
                         ),
-                        const SizedBox(height: AppSpacing.lg),
-                        Reveal(
-                          order: 5,
-                          child: LockSection(
-                            childId: childId,
-                            until: s.lockedUntil,
-                          ),
-                        ),
-                      ],
+                      ),
                     ],
                   ),
                 );
@@ -1509,7 +1022,11 @@ class _DetailTopBar extends StatelessWidget {
           semanticLabel: 'Orqaga'.tr,
           child: const SizedBox.square(
             dimension: 44,
-            child: Icon(CupertinoIcons.arrow_left, size: 24),
+            child: Icon(
+              CupertinoIcons.arrow_left,
+              size: 24,
+              color: AppColors.onBrand,
+            ),
           ),
         ),
         Expanded(
@@ -1518,7 +1035,10 @@ class _DetailTopBar extends StatelessWidget {
             textAlign: TextAlign.center,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
-            style: AppTypography.h3.copyWith(fontWeight: FontWeight.w800),
+            style: AppTypography.h3.copyWith(
+              color: AppColors.onBrand,
+              fontSize: 18,
+            ),
           ),
         ),
         Pressable(
@@ -1527,7 +1047,11 @@ class _DetailTopBar extends StatelessWidget {
           semanticLabel: 'Boshqa amallar'.tr,
           child: const SizedBox.square(
             dimension: 44,
-            child: Icon(CupertinoIcons.ellipsis, size: 24),
+            child: Icon(
+              CupertinoIcons.ellipsis,
+              size: 24,
+              color: AppColors.onBrand,
+            ),
           ),
         ),
       ],
@@ -1535,11 +1059,13 @@ class _DetailTopBar extends StatelessWidget {
   }
 }
 
-class _ProfileCard extends StatelessWidget {
-  const _ProfileCard({
+/// To'q panel ichida: kim, telefoni qanday holatda va bugungi ekran vaqti.
+class PersonToday extends StatelessWidget {
+  const PersonToday({
     required this.profile,
-    required this.index,
     required this.summary,
+    this.index = 0,
+    super.key,
   });
 
   final ChildProfile profile;
@@ -1551,317 +1077,185 @@ class _ProfileCard extends StatelessWidget {
     final s = summary;
     final battery = s?.batteryPercent;
     final android = androidVersionName(s?.androidSdk);
-    final online = profile.isOnline;
-    final girl = isGirlAvatar(profile.avatar);
-    final blob = girl
-        ? const [Color(0xFFFFE1EC), Color(0xFFFFC2D7)]
-        : const [Color(0xFFDDE8FF), Color(0xFFB9CEFF)];
-    return BentoCard(
-      padding: EdgeInsets.zero,
-      gradient: LinearGradient(
-        begin: Alignment.topLeft,
-        end: Alignment.bottomRight,
-        colors: [AppColors.white, AppColors.tintBlue],
-      ),
-      child: ClipRRect(
-        borderRadius: BentoCard.radius,
-        child: Stack(
+    final used = s?.screenTimeMinutes ?? 0;
+    final limit = s?.limitMinutes ?? 0;
+    final soft = AppTypography.caption.copyWith(color: AppColors.onNavySoft);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Row(
           children: [
-            // O'ng tomondagi och bezak doiralari.
-            Positioned(
-              right: -46,
-              top: -30,
-              child: _SoftCircle(size: 150, color: blob.first),
-            ),
-            Positioned(
-              right: 40,
-              bottom: -60,
-              child: _SoftCircle(size: 110, color: blob.first),
-            ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(
-                AppSpacing.sm,
-                AppSpacing.md,
-                AppSpacing.md,
-                AppSpacing.md,
+            // To'q fonda och nishon ko'rinmaydi: ostiga oq doira.
+            DecoratedBox(
+              decoration: const BoxDecoration(
+                color: AppColors.paper,
+                shape: BoxShape.circle,
               ),
-              child: Row(
+              child: ChildAvatar(
+                avatar: profile.avatar,
+                name: profile.name,
+                size: 56,
+                tone: PersonAvatar.toneAt(index),
+              ),
+            ),
+            const SizedBox(width: AppSpacing.md),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  _BlobAvatar(
-                    avatar: profile.avatar,
-                    name: profile.name,
-                    colors: blob,
-                    tone: PersonAvatar.toneAt(index),
-                  ),
-                  const SizedBox(width: AppSpacing.sm),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          profile.name,
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                          style: AppTypography.h2.copyWith(
-                            fontSize: 21,
-                            height: 1.15,
-                            fontWeight: FontWeight.w800,
-                            letterSpacing: -0.4,
-                          ),
-                        ),
-                        const SizedBox(height: 6),
-                        Text.rich(
-                          TextSpan(
-                            children: [
-                              TextSpan(
-                                text: '● ',
-                                style: TextStyle(
-                                  color: online
-                                      ? AppColors.green
-                                      : AppColors.chartOther,
-                                ),
-                              ),
-                              TextSpan(
-                                text: presenceLabel(profile),
-                                style: TextStyle(
-                                  color: online
-                                      ? AppColors.mintText
-                                      : AppColors.slate,
-                                  fontWeight: FontWeight.w600,
-                                ),
-                              ),
-                              if (s?.deviceModel case final m?)
-                                TextSpan(text: '  ·  $m'),
-                            ],
-                          ),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: AppTypography.caption.copyWith(fontSize: 12.5),
-                        ),
-                        if (battery != null || android != null) ...[
-                          const SizedBox(height: AppSpacing.sm + 2),
-                          Wrap(
-                            spacing: 8,
-                            runSpacing: 6,
-                            children: [
-                              if (battery != null)
-                                _Pill(
-                                  icon: battery <= 20
-                                      ? CupertinoIcons.battery_25_percent
-                                      : CupertinoIcons.battery_75_percent,
-                                  label: '$battery%',
-                                  color: battery <= 20
-                                      ? AppColors.crimson
-                                      : AppColors.mintText,
-                                  background: battery <= 20
-                                      ? AppColors.crimsonSoft
-                                      : AppColors.greenSoft,
-                                ),
-                              if (android != null)
-                                _Pill(
-                                  icon: Icons.android,
-                                  label: android,
-                                  color: AppColors.mintText,
-                                  background: AppColors.greenSoft,
-                                ),
-                            ],
-                          ),
-                        ],
-                      ],
+                  Text(
+                    profile.name,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: AppTypography.h3.copyWith(
+                      color: AppColors.onBrand,
+                      fontWeight: FontWeight.w700,
                     ),
                   ),
+                  const SizedBox(height: 2),
+                  Text.rich(
+                    TextSpan(
+                      children: [
+                        TextSpan(
+                          text: '● ',
+                          style: TextStyle(
+                            color: profile.isOnline
+                                ? const Color(0xFF4ADE80)
+                                : AppColors.onNavySoft,
+                          ),
+                        ),
+                        TextSpan(
+                          text: [
+                            presenceLabel(profile),
+                            if (battery != null) '$battery%',
+                            ?android,
+                          ].join('  ·  '),
+                        ),
+                      ],
+                    ),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: soft,
+                  ),
+                  if (s?.deviceModel case final m?)
+                    Text(
+                      m,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: soft,
+                    ),
                 ],
               ),
             ),
           ],
         ),
-      ),
-    );
-  }
-}
-
-class _SoftCircle extends StatelessWidget {
-  const _SoftCircle({required this.size, required this.color});
-
-  final double size;
-  final Color color;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      width: size,
-      height: size,
-      decoration: BoxDecoration(
-        shape: BoxShape.circle,
-        color: color.withValues(alpha: 0.45),
-      ),
-    );
-  }
-}
-
-/// Avatar rasmi orqasida yumaloq "dog'" shakli (o'g'il — ko'k, qiz — pushti).
-class _BlobAvatar extends StatelessWidget {
-  const _BlobAvatar({
-    required this.avatar,
-    required this.name,
-    required this.colors,
-    required this.tone,
-  });
-
-  static const double size = 118;
-
-  final String avatar;
-  final String name;
-  final List<Color> colors;
-  final BadgeTone tone;
-
-  @override
-  Widget build(BuildContext context) {
-    final asset = avatarAsset(avatar);
-    return SizedBox(
-      width: size,
-      height: size,
-      child: Stack(
-        alignment: Alignment.center,
-        children: [
-          Positioned.fill(child: CustomPaint(painter: _BlobPainter(colors))),
-          if (asset != null)
-            Padding(
-              padding: const EdgeInsets.only(top: 4),
-              child: Image.asset(
-                asset,
-                width: size * 0.92,
-                height: size * 0.92,
-                fit: BoxFit.contain,
-                cacheWidth: (size * 3).round(),
+        if (s != null && s.paired) ...[
+          const SizedBox(height: AppSpacing.xl),
+          Row(
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Bugungi ekran vaqti'.tr,
+                      style: AppTypography.bodySmall.copyWith(
+                        color: AppColors.onNavySoft,
+                      ),
+                    ),
+                    FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text(
+                        formatMinutes(used),
+                        style: AppTypography.display.copyWith(
+                          color: AppColors.onBrand,
+                          fontSize: 42,
+                          height: 1.15,
+                        ),
+                      ),
+                    ),
+                    Text(
+                      limit == 0
+                          ? 'Kunlik limit qo‘yilmagan'.tr
+                          : used >= limit
+                          ? trf('{0} ortiq', [formatMinutes(used - limit)])
+                          : trf('{0} qoldi', [formatMinutes(limit - used)]),
+                      style: AppTypography.bodySmall.copyWith(
+                        color: limit > 0 && used >= limit
+                            ? const Color(0xFFFF9DB0)
+                            : AppColors.onNavySoft,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ],
+                ),
               ),
-            )
-          else
-            PersonAvatar(name: name, size: size * 0.62, tone: tone),
+              if (limit > 0) ...[
+                const SizedBox(width: AppSpacing.md),
+                UsageRing(
+                  value: used / limit,
+                  color: used >= limit
+                      ? const Color(0xFFFF5C7C)
+                      : used >= limit * 0.8
+                      ? AppColors.chartVideo
+                      : AppColors.onNavyBlue,
+                ),
+              ],
+            ],
+          ),
         ],
-      ),
+      ],
     );
   }
 }
 
-class _BlobPainter extends CustomPainter {
-  const _BlobPainter(this.colors);
-
-  final List<Color> colors;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final w = size.width;
-    final h = size.height;
-    // Biroz qiyshiq, silliq dog' (to'rt kubik egri chiziq).
-    final path = Path()
-      ..moveTo(w * 0.52, h * 0.06)
-      ..cubicTo(w * 0.80, h * 0.02, w * 0.98, h * 0.22, w * 0.96, h * 0.50)
-      ..cubicTo(w * 0.95, h * 0.80, w * 0.74, h * 0.97, w * 0.48, h * 0.95)
-      ..cubicTo(w * 0.20, h * 0.94, w * 0.02, h * 0.76, w * 0.05, h * 0.48)
-      ..cubicTo(w * 0.08, h * 0.20, w * 0.26, h * 0.09, w * 0.52, h * 0.06)
-      ..close();
-    canvas.drawPath(
-      path,
-      Paint()
-        ..shader = LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: colors,
-        ).createShader(Offset.zero & size),
-    );
-  }
-
-  @override
-  bool shouldRepaint(_BlobPainter old) => old.colors != colors;
-}
-
-/// Bugungi ekran vaqti: katta raqam, limit chizig'i va foiz halqasi.
+/// Bugun batafsil: soatlar, turlar va qisqa ko'rsatkichlar.
 class _ScreenTimeHero extends StatelessWidget {
-  const _ScreenTimeHero({required this.summary});
+  const _ScreenTimeHero({required this.summary, this.byCategory = true});
 
   final DashboardSummary summary;
 
+  /// Farzand telefonining o'zida soatlar va ilova turlari ma'lum emas.
+  final bool byCategory;
+
   @override
   Widget build(BuildContext context) {
-    final minutes = summary.screenTimeMinutes;
-    final limit = summary.limitMinutes == 0 ? null : summary.limitMinutes;
-    final ratio = limit == null ? 0.0 : minutes / limit;
-    final over = ratio > 1;
+    final used = summary.screenTimeMinutes > 0;
     return BentoCard(
-      padding: const EdgeInsets.all(AppSpacing.md + 2),
-      child: Row(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                _Header(
-                  title: 'Bugungi ekran vaqti'.tr,
-                  icon: CupertinoIcons.device_phone_portrait,
-                  chevron: false,
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  byCategory && used
+                      ? 'Soatlar bo‘yicha'.tr
+                      : 'Bugun qisqacha'.tr,
+                  style: AppTypography.h3.copyWith(fontSize: 17),
                 ),
-                const SizedBox(height: AppSpacing.sm),
-                FittedBox(
-                  fit: BoxFit.scaleDown,
-                  alignment: Alignment.centerLeft,
-                  child: Text(
-                    formatMinutesLong(minutes),
-                    style: AppTypography.h2.copyWith(
-                      fontSize: 24,
-                      fontWeight: FontWeight.w800,
-                    ),
-                  ),
-                ),
-                Text(
-                  limit == null
-                      ? 'Kunlik limit qo‘yilmagan'.tr
-                      : trf('Kunlik limit: {0}', [formatLimit(limit)]),
-                  style: AppTypography.caption.copyWith(fontSize: 12.5),
-                ),
-                const SizedBox(height: AppSpacing.sm),
-                ProgressLine(
-                  value: limit == null ? minutes / (8 * 60) : ratio,
-                  over: over,
-                  height: 9,
-                  color: AppColors.brandBlue,
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(width: AppSpacing.md),
-          StatRings(
-            size: 96,
-            rings: [
-              RingData(
-                value: limit == null ? 0 : ratio,
-                color: over ? AppColors.coral : AppColors.brandBlue,
               ),
+              if (summary.changePercent case final change?)
+                ChangeChip(percent: change),
             ],
-            child: limit == null
-                ? Text(
-                    'Limitsiz'.tr,
-                    style: AppTypography.caption.copyWith(
-                      color: AppColors.ink,
-                      fontWeight: FontWeight.w700,
-                    ),
-                  )
-                : Text(
-                    '${(ratio * 100).round()}%',
-                    style: AppTypography.h3.copyWith(
-                      fontSize: 22,
-                      fontWeight: FontWeight.w800,
-                    ),
-                  ),
           ),
+          const SizedBox(height: AppSpacing.lg),
+          if (byCategory && used) ...[
+            HourBars(minutes: {for (final h in summary.hours) h.hour: h.total}),
+            const SizedBox(height: AppSpacing.lg),
+            CategoryShares(parts: _parts(summary)),
+            const SizedBox(height: AppSpacing.lg),
+            Divider(height: 1, color: AppColors.hairline),
+            const SizedBox(height: AppSpacing.md),
+          ],
+          _StatsRow(summary: summary),
         ],
       ),
     );
   }
 }
 
-/// Uchta kichik ko'rsatkich: kechagiga nisbatan, ochilishlar, birinchi
-/// foydalanish.
+/// Ochilishlar soni va birinchi foydalanish vaqti.
 class _StatsRow extends StatelessWidget {
   const _StatsRow({required this.summary});
 
@@ -1869,111 +1263,52 @@ class _StatsRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final change = summary.changePercent;
-    final down = (change ?? 0) <= 0;
     final first = summary.firstUseHour;
-    return IntrinsicHeight(
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Expanded(
-            child: _StatTile(
-              icon: down ? CupertinoIcons.arrow_down : CupertinoIcons.arrow_up,
-              color: change == null
-                  ? AppColors.slate
-                  : down
-                  ? AppColors.green
-                  : AppColors.crimson,
-              value: change == null ? '—' : '${change > 0 ? '+' : ''}$change%',
-              label: 'Kechagiga nisbatan'.tr,
-            ),
+    return Row(
+      children: [
+        for (final (i, (icon, value, label)) in [
+          (
+            CupertinoIcons.square_grid_2x2,
+            trf('{0} marta', [summary.launches]),
+            'Ilova ochilgan'.tr,
           ),
-          const SizedBox(width: AppSpacing.sm),
-          Expanded(
-            child: _StatTile(
-              icon: CupertinoIcons.device_phone_portrait,
-              color: AppColors.brandBlue,
-              value: trf('{0} marta', [summary.launches]),
-              label: 'Ochilgan'.tr,
-            ),
+          (
+            CupertinoIcons.sunrise,
+            first == null ? '—' : '${first.toString().padLeft(2, '0')}:00',
+            'Birinchi foydalanish'.tr,
           ),
-          const SizedBox(width: AppSpacing.sm),
+        ].indexed) ...[
+          if (i > 0) const SizedBox(width: AppSpacing.md),
           Expanded(
-            child: _StatTile(
-              icon: CupertinoIcons.clock,
-              color: AppColors.brandBlue,
-              value: first == null
-                  ? '—'
-                  : '${first.toString().padLeft(2, '0')}:00',
-              label: 'Birinchi foydalanish'.tr,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _StatTile extends StatelessWidget {
-  const _StatTile({
-    required this.icon,
-    required this.color,
-    required this.value,
-    required this.label,
-  });
-
-  final IconData icon;
-  final Color color;
-  final String value;
-  final String label;
-
-  @override
-  Widget build(BuildContext context) {
-    return BentoCard(
-      padding: const EdgeInsets.all(AppSpacing.sm + 2),
-      child: Row(
-        children: [
-          Container(
-            width: 30,
-            height: 30,
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              color: color.withValues(alpha: 0.12),
-            ),
-            child: Icon(icon, size: 16, color: color),
-          ),
-          const SizedBox(width: 6),
-          Expanded(
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              crossAxisAlignment: CrossAxisAlignment.start,
+            child: Row(
               children: [
-                FittedBox(
-                  fit: BoxFit.scaleDown,
-                  alignment: Alignment.centerLeft,
-                  child: Text(
-                    value,
-                    style: AppTypography.body.copyWith(
-                      color: color == AppColors.brandBlue
-                          ? AppColors.ink
-                          : color,
-                      fontWeight: FontWeight.w800,
-                    ),
-                  ),
-                ),
-                Text(
-                  label,
-                  maxLines: 2,
-                  style: AppTypography.caption.copyWith(
-                    fontSize: 10.5,
-                    height: 1.2,
+                Icon(icon, size: 22, color: AppColors.brandBlue),
+                const SizedBox(width: AppSpacing.sm + 2),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        value,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: AppTypography.bodySmall.copyWith(
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                      Text(
+                        label,
+                        maxLines: 2,
+                        style: AppTypography.caption.copyWith(height: 1.25),
+                      ),
+                    ],
                   ),
                 ),
               ],
             ),
           ),
         ],
-      ),
+      ],
     );
   }
 }
@@ -1998,51 +1333,15 @@ class _ChildSections extends StatefulWidget {
 class _ChildSectionsState extends State<_ChildSections> {
   int _tab = 0;
 
-  static List<(IconData, String, String, List<Color>)> get _tabs => [
-    (
-      CupertinoIcons.square_grid_2x2,
-      'Ilovalar'.tr,
-      'Ilovalar bo‘yicha foydalanish'.tr,
-      [const Color(0xFF3B82F6), const Color(0xFF1D5CF0)],
-    ),
-    (
-      CupertinoIcons.paperplane_fill,
-      'Telegram hisobot'.tr,
-      'Telegramdan foydalanish'.tr,
-      [const Color(0xFF2AC3F0), const Color(0xFF0EA5E9)],
-    ),
-    (
-      CupertinoIcons.globe,
-      'Sayt hisobot'.tr,
-      'Brauzer va saytlar faolligi'.tr,
-      [const Color(0xFFA06BFA), const Color(0xFF7C3AED)],
-    ),
-  ];
-
   @override
   Widget build(BuildContext context) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        IntrinsicHeight(
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              for (final (i, (icon, title, text, colors)) in _tabs.indexed) ...[
-                if (i > 0) const SizedBox(width: AppSpacing.sm),
-                Expanded(
-                  child: _SectionCard(
-                    icon: icon,
-                    title: title,
-                    text: text,
-                    colors: colors,
-                    selected: _tab == i,
-                    onTap: () => setState(() => _tab = i),
-                  ),
-                ),
-              ],
-            ],
-          ),
+        HSegmented<int>(
+          items: [(0, 'Ilovalar'.tr), const (1, 'Telegram'), (2, 'Saytlar'.tr)],
+          selected: _tab,
+          onSelected: (i) => setState(() => _tab = i),
         ),
         const SizedBox(height: AppSpacing.md),
         AnimatedSwitcher(
@@ -2338,150 +1637,6 @@ const _browserPackages = {
   'com.duckduckgo.mobile.android',
 };
 
-/// Bo'lim tugmasi: rangli belgi, sarlavha, izoh, "→" va fonda katta och belgi.
-class _SectionCard extends StatelessWidget {
-  const _SectionCard({
-    required this.icon,
-    required this.title,
-    required this.text,
-    required this.colors,
-    required this.selected,
-    required this.onTap,
-  });
-
-  final IconData icon;
-  final String title;
-  final String text;
-  final List<Color> colors;
-  final bool selected;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final accent = colors.last;
-    return Pressable(
-      onTap: onTap,
-      selected: selected,
-      semanticLabel: title,
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 200),
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(22),
-          gradient: LinearGradient(
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-            colors: [
-              Color.alphaBlend(
-                accent.withValues(alpha: selected ? 0.10 : 0.04),
-                AppColors.white,
-              ),
-              Color.alphaBlend(
-                accent.withValues(alpha: selected ? 0.18 : 0.08),
-                AppColors.white,
-              ),
-            ],
-          ),
-          border: Border.all(
-            color: selected ? accent.withValues(alpha: 0.7) : AppColors.white,
-            width: selected ? 1.8 : 1.2,
-          ),
-          boxShadow: AppShadows.card,
-        ),
-        child: ClipRRect(
-          borderRadius: BorderRadius.circular(21),
-          child: Stack(
-            children: [
-              Positioned(
-                right: -8,
-                bottom: -8,
-                child: Icon(
-                  icon,
-                  size: 50,
-                  color: accent.withValues(alpha: 0.09),
-                ),
-              ),
-              Padding(
-                padding: const EdgeInsets.fromLTRB(10, 10, 8, 10),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Container(
-                          width: 34,
-                          height: 34,
-                          decoration: BoxDecoration(
-                            borderRadius: BorderRadius.circular(11),
-                            gradient: LinearGradient(
-                              begin: Alignment.topLeft,
-                              end: Alignment.bottomRight,
-                              colors: colors,
-                            ),
-                            boxShadow: [
-                              BoxShadow(
-                                color: accent.withValues(alpha: 0.3),
-                                blurRadius: 8,
-                                offset: const Offset(0, 3),
-                              ),
-                            ],
-                          ),
-                          child: Icon(icon, size: 19, color: AppColors.onBrand),
-                        ),
-                        const Spacer(),
-                        AnimatedContainer(
-                          duration: const Duration(milliseconds: 200),
-                          width: 20,
-                          height: 20,
-                          decoration: BoxDecoration(
-                            shape: BoxShape.circle,
-                            color: selected ? accent : AppColors.white,
-                          ),
-                          child: AnimatedRotation(
-                            turns: selected ? 0.25 : 0,
-                            duration: const Duration(milliseconds: 200),
-                            child: Icon(
-                              CupertinoIcons.chevron_right,
-                              size: 11,
-                              color: selected ? AppColors.onBrand : accent,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 7),
-                    Text(
-                      title,
-                      maxLines: 2,
-                      style: AppTypography.bodySmall.copyWith(
-                        color: AppColors.ink,
-                        fontSize: 13.5,
-                        height: 1.15,
-                        fontWeight: FontWeight.w800,
-                      ),
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      text,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: AppTypography.caption.copyWith(
-                        fontSize: 10.5,
-                        height: 1.2,
-                        color: AppColors.slate,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
 /// Bir guruh ilovalar (Telegram yoki brauzerlar) bugungi vaqti.
 class _UsageGroupCard extends StatelessWidget {
   const _UsageGroupCard({
@@ -2557,7 +1712,7 @@ class _UsageGroupCard extends StatelessWidget {
                   child: Text(
                     note,
                     style: AppTypography.caption.copyWith(
-                      fontSize: 11.5,
+                      fontSize: 13,
                       color: AppColors.slate,
                     ),
                   ),
@@ -2786,14 +1941,14 @@ class _TodayAppRow extends StatelessWidget {
         : formatMinutesLong(app.minutes);
     return Padding(
       padding: EdgeInsets.only(
-        top: 8,
-        bottom: 8,
+        top: 10,
+        bottom: 10,
         right: mode == AppRowMode.view ? AppSpacing.md : 0,
       ),
       child: Row(
         children: [
-          AppIcon(name: app.name, iconBase64: app.iconBase64, size: 36),
-          const SizedBox(width: AppSpacing.sm + 2),
+          AppIcon(name: app.name, iconBase64: app.iconBase64, size: 40),
+          const SizedBox(width: AppSpacing.md),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -2808,13 +1963,18 @@ class _TodayAppRow extends StatelessWidget {
                   ),
                 ),
                 Text(
-                  limit == null
-                      ? used
-                      : '${formatMinutes(app.minutes)} / '
-                            '${formatLimit(limit)}',
+                  [
+                    if (limit == null)
+                      used
+                    else
+                      '${formatMinutes(app.minutes)} / ${formatLimit(limit)}',
+                    if (app.blocked) 'Bloklangan'.tr,
+                  ].join(' · '),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: AppTypography.caption.copyWith(fontSize: 12),
+                  style: AppTypography.caption.copyWith(
+                    color: app.blocked ? AppColors.crimson : null,
+                  ),
                 ),
                 const SizedBox(height: 5),
                 ProgressLine(
@@ -2825,12 +1985,13 @@ class _TodayAppRow extends StatelessWidget {
               ],
             ),
           ),
-          const SizedBox(width: AppSpacing.sm),
-          AppStatusPill(
-            blocked: app.blocked,
-            width: 108,
-            onTap: manage ? () => toggleAppBlocked(context, app) : null,
-          ),
+          if (mode != AppRowMode.view) ...[
+            const SizedBox(width: AppSpacing.sm),
+            AppAccessSwitch(
+              app: app,
+              onChanged: manage ? () => toggleAppBlocked(context, app) : null,
+            ),
+          ],
           if (mode != AppRowMode.view)
             Pressable(
               onTap: manage ? () => showAppActions(context, app) : null,
@@ -2847,16 +2008,31 @@ class _TodayAppRow extends StatelessWidget {
   }
 }
 
-/// Farzand telefonining o'zida ko'rinadigan bosh qism: ota-ona ko'radigan
-/// farzand sahifasi bilan bir xil — profil, ekran vaqti, ko'rsatkichlar va
-/// bugungi ilovalar (ma'lumot telefonning o'zidan).
-class OwnPhoneOverview extends StatelessWidget {
-  const OwnPhoneOverview({
+DashboardSummary _ownSummary(TodaySummary today) {
+  final minutes = today.totalSeconds ~/ 60;
+  return DashboardSummary(
+    hours: [HourUsage(hour: 0, other: minutes)],
+    limitMinutes: null,
+    topApps: const [],
+    newAlerts: 0,
+    protectionOk: true,
+    changePercent: today.changePercent,
+    batteryPercent: today.battery,
+    deviceName: today.manufacturer,
+    deviceModel: deviceModelLabel(today.manufacturer, today.model),
+    androidSdk: today.sdk,
+    launches: today.launches,
+    firstUseHour: today.firstUseHour,
+  );
+}
+
+/// Farzand telefonining o'zida, to'q panel ichida.
+class OwnPhoneHeader extends StatelessWidget {
+  const OwnPhoneHeader({
     required this.name,
     required this.avatar,
     required this.today,
     required this.lastSyncAt,
-    this.onOpenApps,
     super.key,
   });
 
@@ -2864,7 +2040,6 @@ class OwnPhoneOverview extends StatelessWidget {
   final String? avatar;
   final TodaySummary today;
   final DateTime? lastSyncAt;
-  final VoidCallback? onOpenApps;
 
   @override
   Widget build(BuildContext context) {
@@ -2877,31 +2052,29 @@ class OwnPhoneOverview extends StatelessWidget {
           ? 0
           : DateTime.now().difference(sync).inMinutes.clamp(0, 1 << 20),
     );
-    final minutes = today.totalSeconds ~/ 60;
-    final summary = DashboardSummary(
-      hours: [HourUsage(hour: 0, other: minutes)],
-      limitMinutes: null,
-      topApps: const [],
-      newAlerts: 0,
-      protectionOk: true,
-      changePercent: today.changePercent,
-      batteryPercent: today.battery,
-      deviceName: today.manufacturer,
-      deviceModel: deviceModelLabel(today.manufacturer, today.model),
-      androidSdk: today.sdk,
-      launches: today.launches,
-      firstUseHour: today.firstUseHour,
-    );
+    return PersonToday(profile: profile, summary: _ownSummary(today));
+  }
+}
+
+/// Farzand telefonining o'zida ko'rinadigan bosh qism: ota-ona ko'radigan
+/// farzand sahifasi bilan bir xil — profil, ekran vaqti, ko'rsatkichlar va
+/// bugungi ilovalar (ma'lumot telefonning o'zidan).
+class OwnPhoneOverview extends StatelessWidget {
+  const OwnPhoneOverview({required this.today, this.onOpenApps, super.key});
+
+  final TodaySummary today;
+  final VoidCallback? onOpenApps;
+
+  @override
+  Widget build(BuildContext context) {
+    final summary = _ownSummary(today);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Reveal(
-          child: _ProfileCard(profile: profile, index: 0, summary: summary),
+          order: 1,
+          child: _ScreenTimeHero(summary: summary, byCategory: false),
         ),
-        const SizedBox(height: AppSpacing.md),
-        Reveal(order: 1, child: _ScreenTimeHero(summary: summary)),
-        const SizedBox(height: AppSpacing.md),
-        Reveal(order: 2, child: _StatsRow(summary: summary)),
         const SizedBox(height: AppSpacing.md),
         Reveal(
           order: 3,
@@ -2984,7 +2157,7 @@ class _GuardOffCard extends StatelessWidget {
                           '“Yoqish” tugmasini bosing.'
                       .tr,
                   style: AppTypography.caption.copyWith(
-                    fontSize: 12.5,
+                    fontSize: 13,
                     height: 1.35,
                     color: AppColors.ink,
                   ),
@@ -2998,49 +2171,48 @@ class _GuardOffCard extends StatelessWidget {
   }
 }
 
-/// Tezkor amallar: Bloklash, Limitlar, Kun tartibi, Joylashuv.
+/// Tezkor amallar: blok va limit, kun tartibi, joylashuv.
 class _ChildActions extends StatelessWidget {
   const _ChildActions({
+    required this.locked,
+    required this.onLock,
     required this.onOpenApps,
     required this.onOpenSchedules,
+    required this.onOpenLocation,
   });
 
+  final bool locked;
+  final VoidCallback onLock;
   final VoidCallback onOpenApps;
   final VoidCallback onOpenSchedules;
+  final VoidCallback onOpenLocation;
 
   @override
   Widget build(BuildContext context) {
     final items = [
-      (CupertinoIcons.nosign, AppColors.crimson, 'Bloklash'.tr, onOpenApps),
-      (
-        CupertinoIcons.slider_horizontal_3,
-        AppColors.brandBlue,
-        'Limitlar'.tr,
-        onOpenApps,
-      ),
+      (CupertinoIcons.hourglass, BadgeTone.blue, 'Limitlar'.tr, onOpenApps),
       (
         CupertinoIcons.calendar,
-        const Color(0xFF7C5CF2),
+        BadgeTone.blue,
         'Kun tartibi'.tr,
         onOpenSchedules,
       ),
       (
         CupertinoIcons.location_solid,
-        AppColors.green,
+        BadgeTone.blue,
         'Joylashuv'.tr,
-        () => unawaited(
-          showSoonSheet(
-            context,
-            icon: CupertinoIcons.location_solid,
-            title: 'Joylashuv'.tr,
-            text: 'Farzandingiz qayerdaligini xaritada ko‘rasiz.'.tr,
-          ),
-        ),
+        onOpenLocation,
+      ),
+      (
+        locked ? CupertinoIcons.lock_open : CupertinoIcons.lock,
+        locked ? BadgeTone.crimson : BadgeTone.blue,
+        locked ? 'Qulfni ochish'.tr : 'Qulflash'.tr,
+        onLock,
       ),
     ];
     return Row(
       children: [
-        for (final (i, (icon, color, label, onTap)) in items.indexed) ...[
+        for (final (i, (icon, tone, label, onTap)) in items.indexed) ...[
           if (i > 0) const SizedBox(width: AppSpacing.sm),
           Expanded(
             child: BentoCard(
@@ -3051,15 +2223,7 @@ class _ChildActions extends StatelessWidget {
               ),
               child: Column(
                 children: [
-                  Container(
-                    width: 42,
-                    height: 42,
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      color: color.withValues(alpha: 0.12),
-                    ),
-                    child: Icon(icon, size: 22, color: color),
-                  ),
+                  IconBadge(icon: icon, tone: tone, size: 42),
                   const SizedBox(height: 6),
                   FittedBox(
                     fit: BoxFit.scaleDown,
@@ -3067,7 +2231,6 @@ class _ChildActions extends StatelessWidget {
                       label,
                       style: AppTypography.caption.copyWith(
                         color: AppColors.ink,
-                        fontSize: 12.5,
                         fontWeight: FontWeight.w700,
                       ),
                     ),
@@ -3077,108 +2240,6 @@ class _ChildActions extends StatelessWidget {
             ),
           ),
         ],
-      ],
-    );
-  }
-}
-
-/// Shu telefonda bugun ishlatilgan barcha ilovalar.
-class _MyAppsPage extends StatelessWidget {
-  const _MyAppsPage({required this.today});
-
-  final TodaySummary today;
-
-  @override
-  Widget build(BuildContext context) {
-    final apps = today.apps.where((a) => a.seconds >= 60).toList();
-    final max = apps.isEmpty ? 1 : apps.first.seconds;
-    return Scaffold(
-      body: SoftBackground(
-        child: ListView(
-          physics: const BouncingScrollPhysics(),
-          padding: pushedPadding(context),
-          children: [
-            BackBar(title: 'Bugungi ilovalarim'.tr),
-            const SizedBox(height: AppSpacing.md),
-            BentoCard(
-              padding: const EdgeInsets.symmetric(vertical: AppSpacing.sm),
-              child: apps.isEmpty
-                  ? Padding(
-                      padding: const EdgeInsets.all(AppSpacing.lg),
-                      child: Text(
-                        'Bugun hali ilova ishlatilmagan.'.tr,
-                        textAlign: TextAlign.center,
-                        style: AppTypography.bodySmall,
-                      ),
-                    )
-                  : Column(
-                      children: [
-                        for (final (i, a) in apps.indexed) ...[
-                          if (i > 0)
-                            Divider(
-                              height: 1,
-                              indent: 70,
-                              color: AppColors.hairline,
-                            ),
-                          Padding(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: AppSpacing.lg,
-                              vertical: AppSpacing.md,
-                            ),
-                            child: _MyAppRow(app: a, max: max),
-                          ),
-                        ],
-                      ],
-                    ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _MyAppRow extends StatelessWidget {
-  const _MyAppRow({required this.app, required this.max});
-
-  final TodayApp app;
-  final int max;
-
-  @override
-  Widget build(BuildContext context) {
-    return Row(
-      children: [
-        AppIcon(name: app.label, iconBase64: app.iconBase64, size: 40),
-        const SizedBox(width: AppSpacing.md),
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Row(
-                children: [
-                  Expanded(
-                    child: Text(
-                      app.label,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: AppTypography.body.copyWith(
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                  ),
-                  Text(
-                    formatMinutes(app.seconds ~/ 60),
-                    style: AppTypography.bodySmall.copyWith(
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 6),
-              ProgressLine(value: app.seconds / max, height: 6),
-            ],
-          ),
-        ),
       ],
     );
   }

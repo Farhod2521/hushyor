@@ -118,11 +118,18 @@ def child_card(t: T, child_id: str, locked: bool) -> InlineKeyboardMarkup:
             btn(t("b_sites"), "sites", child_id, icon="sites"),
             btn(t("b_schedule"), "sched", child_id, icon="schedule"),
         ],
-        [lock],
+        [btn(t("b_location"), "loc", child_id, icon="sites"), lock],
         [
             btn(t("b_all_children"), "children"),
             btn(t("b_refresh"), "child", child_id, icon="refresh"),
         ],
+    )
+
+
+def location(t: T, child_id: str, has_point: bool) -> InlineKeyboardMarkup:
+    return rows(
+        [btn(t("b_map"), "locmap", child_id, style=BLUE)] if has_point else [],
+        [btn(t("b_back"), "child", child_id), btn(t("b_refresh"), "loc", child_id, icon="refresh")],
     )
 
 

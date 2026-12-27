@@ -17,6 +17,7 @@ from app.api.v1.controls import (
     patch_schedule,
     send_command,
 )
+from app.api.v1.locations import latest
 from app.bot import keyboards as kb
 from app.bot import views
 from app.bot.handlers.login import ask_phone
@@ -233,6 +234,38 @@ async def cb_sites(
     if len(sites) > SITES_SHOWN:
         lines.append(t("and_more", n=len(sites) - SITES_SHOWN))
     await edit(query, "\n".join(lines), kb.rows([kb.btn(t("b_back"), "child", child.id)]))
+    await query.answer()
+
+
+# --- Joylashuv ------------------------------------------------------------------
+
+
+@router.callback_query(kb.Cb.filter(F.do == "loc"))
+async def cb_location(
+    query: CallbackQuery, callback_data: kb.Cb, t: T, user: User, session: AsyncSession
+) -> None:
+    child = await get_child(callback_data.id, user, session)
+    text, has_point = await views.location(t, session, user, child)
+    await edit(query, text, kb.location(t, child.id, has_point))
+    await query.answer()
+
+
+@router.callback_query(kb.Cb.filter(F.do == "locmap"))
+async def cb_location_map(
+    query: CallbackQuery, callback_data: kb.Cb, t: T, user: User, session: AsyncSession
+) -> None:
+    child = await get_child(callback_data.id, user, session)
+    point = (await latest(child, session)).point
+    if point is None:
+        await query.answer(t("loc_none"), show_alert=True)
+        return
+    if isinstance(query.message, Message):
+        await query.message.answer_location(
+            latitude=point.lat,
+            longitude=point.lon,
+            # Telegram 1500 metrgacha qabul qiladi.
+            horizontal_accuracy=min(point.accuracy_m or 0, 1500) or None,
+        )
     await query.answer()
 
 

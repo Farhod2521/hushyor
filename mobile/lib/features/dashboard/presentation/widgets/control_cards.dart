@@ -86,8 +86,7 @@ class _TimeRequestCardState extends State<_TimeRequestCard> {
     final r = widget.request;
     final app = r.appLabel;
     return BentoCard(
-      color: AppColors.coralSoft,
-      border: AppColors.coral.withValues(alpha: 0.35),
+      border: AppColors.coral,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -123,20 +122,74 @@ class _TimeRequestCardState extends State<_TimeRequestCard> {
             ],
           ),
           const SizedBox(height: AppSpacing.md),
-          HButton(
-            label: 'Ruxsat berish'.tr,
-            loading: _busy,
-            onPressed: () => _decide(approve: true),
-          ),
-          HButton(
-            label: 'Rad etish'.tr,
-            variant: HButtonVariant.text,
-            onPressed: _busy ? null : () => _decide(approve: false),
+          Row(
+            children: [
+              Expanded(
+                child: HButton(
+                  label: 'Rad etish'.tr,
+                  variant: HButtonVariant.secondary,
+                  compact: true,
+                  onPressed: _busy ? null : () => _decide(approve: false),
+                ),
+              ),
+              const SizedBox(width: AppSpacing.sm),
+              Expanded(
+                child: HButton(
+                  label: 'Ruxsat berish'.tr,
+                  compact: true,
+                  loading: _busy,
+                  onPressed: () => _decide(approve: true),
+                ),
+              ),
+            ],
           ),
         ],
       ),
     );
   }
+}
+
+bool isLocked(DateTime? until) => until?.isAfter(DateTime.now()) ?? false;
+
+/// Qulflaydi (avval muddat so'raladi) yoki qulfdan chiqaradi.
+Future<void> toggleLock(
+  BuildContext context, {
+  required String childId,
+  required DateTime? until,
+  ValueChanged<bool>? onBusy,
+}) async {
+  final messenger = ScaffoldMessenger.of(context);
+  final cubit = context.read<DashboardCubit>();
+  final locked = isLocked(until);
+  int? minutes;
+  if (!locked) {
+    minutes = await showOptionsSheet<int>(
+      context,
+      title: 'Qancha vaqtga qulflaysiz?'.tr,
+      options: [
+        for (final m in const [15, 30, 60, 120, 240])
+          SheetOption(
+            value: m,
+            label: formatMinutesLong(m),
+            leading: Icon(CupertinoIcons.lock, color: AppColors.brandBlue),
+          ),
+      ],
+    );
+    if (minutes == null) return;
+  }
+  onBusy?.call(true);
+  final result = locked
+      ? await cubit.unlock(childId)
+      : await cubit.lockNow(childId: childId, minutes: minutes);
+  onBusy?.call(false);
+  _snack(
+    messenger,
+    result != LockResult.sent
+        ? 'Buyruqni yuborib bo‘lmadi'.tr
+        : locked
+        ? 'Telefon qulfdan chiqarildi'.tr
+        : 'Qulflandi. Telefon onlayn bo‘lsa, yarim daqiqada ishga tushadi.'.tr,
+  );
 }
 
 /// "Telefonni hozir qulflash" yoki, qulflangan bo'lsa, "Qulfdan chiqarish".
@@ -184,49 +237,24 @@ class _LockSectionState extends State<LockSection> {
     });
   }
 
-  Future<void> _lock() async {
-    final minutes = await showOptionsSheet<int>(
-      context,
-      title: 'Qancha vaqtga qulflaysiz?'.tr,
-      options: [
-        for (final m in const [15, 30, 60, 120, 240])
-          SheetOption(
-            value: m,
-            label: formatMinutesLong(m),
-            leading: Icon(CupertinoIcons.lock, color: AppColors.brandBlue),
-          ),
-      ],
-    );
-    if (minutes == null || !mounted) return;
-    await _run(
-      (c) => c.lockNow(childId: widget.childId, minutes: minutes),
-      'Qulflandi. Telefon onlayn bo‘lsa, yarim daqiqada ishga tushadi.'.tr,
-    );
-  }
-
-  Future<void> _run(
-    Future<LockResult> Function(DashboardCubit) action,
-    String done,
-  ) async {
-    final messenger = ScaffoldMessenger.of(context);
-    setState(() => _busy = true);
-    final result = await action(context.read<DashboardCubit>());
-    if (mounted) setState(() => _busy = false);
-    _snack(
-      messenger,
-      result == LockResult.sent ? done : 'Buyruqni yuborib bo‘lmadi'.tr,
-    );
-  }
+  Future<void> _toggle() => toggleLock(
+    context,
+    childId: widget.childId,
+    until: widget.until,
+    onBusy: (busy) {
+      if (mounted) setState(() => _busy = busy);
+    },
+  );
 
   @override
   Widget build(BuildContext context) {
     final until = widget.until;
-    if (until == null || !until.isAfter(DateTime.now())) {
+    if (until == null || !isLocked(until)) {
       return HButton(
         label: 'Telefonni hozir qulflash'.tr,
         icon: CupertinoIcons.lock,
         loading: _busy,
-        onPressed: _lock,
+        onPressed: _toggle,
       );
     }
     return Column(
@@ -243,10 +271,7 @@ class _LockSectionState extends State<LockSection> {
           icon: CupertinoIcons.lock_open,
           variant: HButtonVariant.secondary,
           loading: _busy,
-          onPressed: () => _run(
-            (c) => c.unlock(widget.childId),
-            'Telefon qulfdan chiqarildi'.tr,
-          ),
+          onPressed: _toggle,
         ),
       ],
     );

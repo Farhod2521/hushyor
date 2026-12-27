@@ -12,16 +12,10 @@ abstract final class AppRadii {
   static const double button = 20;
 
   /// Chip'lar: to'liq pill.
-  static const BorderRadius pill = BorderRadius.all(
-    Radius.circular(999),
-  );
+  static const BorderRadius pill = BorderRadius.all(Radius.circular(999));
 
-  static const BorderRadius bentoAll = BorderRadius.all(
-    Radius.circular(bento),
-  );
-  static const BorderRadius cardAll = BorderRadius.all(
-    Radius.circular(card),
-  );
+  static const BorderRadius bentoAll = BorderRadius.all(Radius.circular(bento));
+  static const BorderRadius cardAll = BorderRadius.all(Radius.circular(card));
   static const BorderRadius buttonAll = BorderRadius.all(
     Radius.circular(button),
   );

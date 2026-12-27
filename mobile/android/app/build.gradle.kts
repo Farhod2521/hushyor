@@ -50,6 +50,8 @@ flutter {
 dependencies {
     // Farzand qurilmasida fonda sinxronlash (HUSHYOR.md §11.2 work/).
     implementation("androidx.work:work-runtime-ktx:2.10.1")
+    // Farzand joylashuvi (HUSHYOR.md §11.7).
+    implementation("com.google.android.gms:play-services-location:21.3.0")
     testImplementation("junit:junit:4.13.2")
     // Android'dagi org.json unit testda bo'sh stub: haqiqiysi kerak.
     testImplementation("org.json:json:20240303")

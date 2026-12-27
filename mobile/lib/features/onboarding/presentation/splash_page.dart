@@ -1,4 +1,6 @@
 // Splash ekrani (rasmlar/1page.png): ko'k gradient, logo, shior, progress.
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -9,6 +11,7 @@ import 'package:hushyor/core/theme/colors.dart';
 import 'package:hushyor/core/theme/radii.dart';
 import 'package:hushyor/core/theme/spacing.dart';
 import 'package:hushyor/core/theme/typography.dart';
+import 'package:hushyor/features/onboarding/presentation/welcome_page.dart';
 
 class SplashPage extends StatefulWidget {
   const SplashPage({required this.hasSession, super.key});
@@ -46,10 +49,9 @@ class _SplashPageState extends State<SplashPage>
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    precacheImage(
-      const AssetImage('assets/images/onboarding_family.jpg'),
-      context,
-    );
+    for (final photo in welcomePhotos) {
+      unawaited(precacheImage(AssetImage(photo), context));
+    }
   }
 
   @override
@@ -64,11 +66,11 @@ class _SplashPageState extends State<SplashPage>
       value: SystemUiOverlayStyle.light,
       child: Scaffold(
         body: DecoratedBox(
-          decoration: BoxDecoration(
+          decoration: const BoxDecoration(
             gradient: LinearGradient(
               begin: Alignment.topCenter,
               end: Alignment.bottomCenter,
-              colors: [AppColors.brandBlue, AppColors.brandBlueDeep],
+              colors: [Color(0xFF1747C8), AppColors.navy],
             ),
           ),
           child: Stack(
@@ -96,7 +98,7 @@ class _SplashPageState extends State<SplashPage>
                         controller: _controller,
                         child: Image.asset(
                           'assets/images/logo.png',
-                          width: 150,
+                          width: 112,
                           filterQuality: FilterQuality.high,
                         ),
                       ),
@@ -108,7 +110,7 @@ class _SplashPageState extends State<SplashPage>
                           'Hushyor',
                           style: AppTypography.display.copyWith(
                             color: AppColors.onBrand,
-                            fontSize: 48,
+                            fontSize: 40,
                             letterSpacing: -1,
                           ),
                         ),
@@ -118,12 +120,12 @@ class _SplashPageState extends State<SplashPage>
                         controller: _controller,
                         delay: 0.2,
                         child: Text(
-                          'Ongingiz o‘zingizda\nqolsin'.tr,
+                          'Oilangizning raqamli\nmuvozanati uchun'.tr,
                           textAlign: TextAlign.center,
                           style: AppTypography.h3.copyWith(
-                            color: AppColors.onBrand,
+                            color: AppColors.onNavySoft,
                             fontWeight: FontWeight.w500,
-                            fontSize: 22,
+                            fontSize: 18,
                             height: 1.35,
                           ),
                         ),
@@ -151,8 +153,8 @@ class _Progress extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return SizedBox(
-      width: 140,
-      height: 6,
+      width: 96,
+      height: 3,
       child: ClipRRect(
         borderRadius: AppRadii.pill,
         child: AnimatedBuilder(

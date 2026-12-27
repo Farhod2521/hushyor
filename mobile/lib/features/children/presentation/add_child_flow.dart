@@ -286,7 +286,7 @@ class _AddChildPageState extends State<_AddChildPage> {
             ],
           ),
           const SizedBox(height: AppSpacing.xl),
-          Text('Avatar tanlang'.tr, style: label()),
+          Text('Belgi rangini tanlang'.tr, style: label()),
           const SizedBox(height: AppSpacing.md),
           SizedBox(
             height: 84,
@@ -753,32 +753,172 @@ class _EnterCodePageState extends State<_EnterCodePage> {
   Widget build(BuildContext context) {
     return _Scaffold(
       title: trf('{0} telefonini ulash', [widget.childName]),
-      child: ListView(
-        padding: const EdgeInsets.all(AppSpacing.xl),
+      child: Column(
         children: [
-          Text(
-            trf('{0} telefonidagi kod', [widget.childName]),
-            style: AppTypography.caption.copyWith(fontSize: 14),
-          ),
-          const SizedBox(height: AppSpacing.sm),
-          _CodeField(controller: _code, onSubmitted: (_) => _submit()),
-          const SizedBox(height: AppSpacing.sm),
-          const _WhereIsCode(),
-          if (_error != null) ...[
-            const SizedBox(height: AppSpacing.lg),
-            Text(
-              _error!,
-              textAlign: TextAlign.center,
-              style: AppTypography.bodySmall.copyWith(color: AppColors.crimson),
+          Expanded(
+            child: ListView(
+              padding: const EdgeInsets.all(AppSpacing.lg),
+              children: [
+                Text(
+                  trf('{0} telefonidagi kod', [widget.childName]),
+                  style: AppTypography.caption.copyWith(fontSize: 14),
+                ),
+                const SizedBox(height: AppSpacing.sm),
+                _CodeField(controller: _code, onSubmitted: (_) => _submit()),
+                if (_error != null) ...[
+                  const SizedBox(height: AppSpacing.lg),
+                  Text(
+                    _error!,
+                    textAlign: TextAlign.center,
+                    style: AppTypography.bodySmall.copyWith(
+                      color: AppColors.crimson,
+                    ),
+                  ),
+                ],
+                const SizedBox(height: AppSpacing.lg),
+                const _CodeGuide(),
+                const SizedBox(height: AppSpacing.md),
+                const _WhatYouSee(),
+              ],
             ),
-          ],
-          const SizedBox(height: AppSpacing.xxl),
-          HButton(
-            label: 'Ulash'.tr,
-            icon: CupertinoIcons.link,
-            loading: _busy,
-            onPressed: _busy ? null : _submit,
           ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(
+              AppSpacing.lg,
+              AppSpacing.sm,
+              AppSpacing.lg,
+              AppSpacing.lg,
+            ),
+            child: HButton(
+              label: 'Ulash'.tr,
+              icon: CupertinoIcons.link,
+              loading: _busy,
+              onPressed: _busy ? null : _submit,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Kod qayerda turishi: farzand telefonida uch qadam.
+class _CodeGuide extends StatelessWidget {
+  const _CodeGuide();
+
+  @override
+  Widget build(BuildContext context) => _RowsCard(
+    title: 'Kodni qanday topish mumkin'.tr,
+    rows: [
+      (
+        CupertinoIcons.device_phone_portrait,
+        'Farzand telefonida Hushyor’ni oching'.tr,
+        'Telegram orqali kirgan bo‘lishi kerak'.tr,
+      ),
+      (
+        CupertinoIcons.gear,
+        'Sozlamalar bo‘limiga o‘ting'.tr,
+        'Pastki menyuda, o‘ng tomonda'.tr,
+      ),
+      (
+        CupertinoIcons.number,
+        'Ulanish kodini ko‘chiring'.tr,
+        '6 belgi, har soatda yangilanadi'.tr,
+      ),
+    ],
+  );
+}
+
+class _WhatYouSee extends StatelessWidget {
+  const _WhatYouSee();
+
+  @override
+  Widget build(BuildContext context) => _RowsCard(
+    title: 'Ulangandan keyin'.tr,
+    rows: [
+      (
+        CupertinoIcons.chart_bar,
+        'Ekran vaqti va ilovalar'.tr,
+        'Soatlar va turlar bo‘yicha'.tr,
+      ),
+      (
+        CupertinoIcons.hourglass,
+        'Limit va kun tartibi'.tr,
+        'Uyqu, dars va oila vaqti'.tr,
+      ),
+      (
+        CupertinoIcons.location_solid,
+        'Joylashuv'.tr,
+        'Farzand telefonida ruxsat berilsa'.tr,
+      ),
+    ],
+  );
+}
+
+/// Telefon ulangach farzand telefonida beriladigan ruxsatlar.
+class _NextSteps extends StatelessWidget {
+  const _NextSteps();
+
+  @override
+  Widget build(BuildContext context) => _RowsCard(
+    title: 'Farzand telefonidagi ruxsatlar'.tr,
+    rows: [
+      (
+        CupertinoIcons.chart_bar,
+        'Foydalanish ma’lumotlari'.tr,
+        'Ilovalar va ekran vaqti ko‘rinadi'.tr,
+      ),
+      (
+        CupertinoIcons.checkmark_shield,
+        'Hushyor himoyasi'.tr,
+        'Bloklash va limitlar ishlaydi'.tr,
+      ),
+      (
+        CupertinoIcons.location_solid,
+        'Joylashuv'.tr,
+        'Xaritada qayerdaligi ko‘rinadi'.tr,
+      ),
+    ],
+  );
+}
+
+class _RowsCard extends StatelessWidget {
+  const _RowsCard({required this.title, required this.rows});
+
+  final String title;
+  final List<(IconData, String, String)> rows;
+
+  @override
+  Widget build(BuildContext context) {
+    return BentoCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(title, style: AppTypography.h3.copyWith(fontSize: 17)),
+          for (final (icon, label, text) in rows)
+            Padding(
+              padding: const EdgeInsets.only(top: AppSpacing.lg),
+              child: Row(
+                children: [
+                  IconBadge(icon: icon, size: 42),
+                  const SizedBox(width: AppSpacing.md),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          label,
+                          style: AppTypography.bodySmall.copyWith(
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                        Text(text, style: AppTypography.caption),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
         ],
       ),
     );
@@ -797,12 +937,12 @@ class _LinkedPage extends StatelessWidget {
       child: ListView(
         padding: const EdgeInsets.all(AppSpacing.xl),
         children: [
-          const SizedBox(height: 60),
+          const SizedBox(height: AppSpacing.lg),
           const Center(
             child: IconBadge(
               icon: CupertinoIcons.checkmark_alt,
               tone: BadgeTone.green,
-              size: 88,
+              size: 72,
             ),
           ),
           const SizedBox(height: AppSpacing.xl),
@@ -822,6 +962,8 @@ class _LinkedPage extends StatelessWidget {
             textAlign: TextAlign.center,
             style: AppTypography.body.copyWith(color: AppColors.slate),
           ),
+          const SizedBox(height: AppSpacing.xxl),
+          const _NextSteps(),
           const SizedBox(height: AppSpacing.xxl),
           HButton(
             label: 'Tayyor'.tr,
@@ -1030,6 +1172,11 @@ class _ChildDevicesPageState extends State<_ChildDevicesPage> {
               variant: HButtonVariant.text,
               onPressed: () => showKidsAppHelp(context),
             ),
+            const SizedBox(height: AppSpacing.sm),
+            if (devices?.isEmpty ?? true)
+              const _CodeGuide()
+            else
+              const _NextSteps(),
           ],
         ),
       ),

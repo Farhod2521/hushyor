@@ -16,6 +16,7 @@ import 'package:hushyor/core/widgets/pushed_page.dart';
 import 'package:hushyor/core/widgets/soft_background.dart';
 import 'package:hushyor/features/apps/domain/app_rule.dart';
 import 'package:hushyor/features/schedules/domain/schedule.dart';
+import 'package:hushyor/features/schedules/presentation/day_track.dart';
 import 'package:hushyor/features/schedules/presentation/schedule_edit_page.dart';
 import 'package:hushyor/features/schedules/presentation/schedules_cubit.dart';
 
@@ -116,6 +117,15 @@ class SchedulesPage extends StatelessWidget {
                         ),
                       ),
                     ),
+                    if (state.visible.any((s) => s.enabled)) ...[
+                      const SizedBox(height: AppSpacing.md),
+                      _WeekCard(
+                        schedules: [
+                          for (final s in state.visible)
+                            if (s.enabled) s,
+                        ],
+                      ),
+                    ],
                   ],
                 },
               ],
@@ -136,6 +146,84 @@ class SchedulesPage extends StatelessWidget {
             child: ScheduleEditPage(schedule: s, apps: apps),
           ),
         ),
+      ),
+    );
+  }
+}
+
+/// Butun hafta bir qarashda: har kunda qaysi soatlar yopiq.
+class _WeekCard extends StatelessWidget {
+  const _WeekCard({required this.schedules});
+
+  final List<Schedule> schedules;
+
+  @override
+  Widget build(BuildContext context) {
+    const labelWidth = 34.0;
+    return BentoCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(
+            'Hafta ko‘rinishi'.tr,
+            style: AppTypography.h3.copyWith(fontSize: 17),
+          ),
+          const SizedBox(height: AppSpacing.md),
+          for (final (i, d) in weekdayLabels.indexed)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 10),
+              child: Row(
+                children: [
+                  SizedBox(
+                    width: labelWidth,
+                    child: Text(
+                      d.tr,
+                      style: AppTypography.caption.copyWith(
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
+                  Expanded(
+                    child: DayTrack(schedules: schedules, day: i),
+                  ),
+                ],
+              ),
+            ),
+          const Padding(
+            padding: EdgeInsets.only(left: labelWidth),
+            child: DayTrackHours(),
+          ),
+          const SizedBox(height: AppSpacing.md),
+          Wrap(
+            spacing: AppSpacing.lg,
+            runSpacing: AppSpacing.sm,
+            children: [
+              for (final s in schedules)
+                Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Container(
+                      width: 10,
+                      height: 10,
+                      decoration: BoxDecoration(
+                        color: scheduleColor(s.kind),
+                        borderRadius: BorderRadius.circular(3),
+                      ),
+                    ),
+                    const SizedBox(width: 6),
+                    Flexible(
+                      child: Text(
+                        s.title,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: AppTypography.caption,
+                      ),
+                    ),
+                  ],
+                ),
+            ],
+          ),
+        ],
       ),
     );
   }

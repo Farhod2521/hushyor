@@ -118,6 +118,15 @@ class ApiClient {
     await clearTokens();
   }
 
+  /// So'rovni bajaradi, tarmoq va server xatosini [ApiError] ga aylantiradi.
+  Future<T> guarded<T>(Future<T> Function() request) async {
+    try {
+      return await request();
+    } on DioException catch (e) {
+      throw fromDio(e);
+    }
+  }
+
   /// Backend xatosini §6.3 formatidan o'qib ApiError qaytaradi.
   static ApiError fromDio(DioException e) {
     final data = e.response?.data;

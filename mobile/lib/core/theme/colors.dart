@@ -14,6 +14,17 @@ abstract final class AppColors {
   /// ikkala mavzuda ham oq.
   static const Color onBrand = Color(0xFFFFFFFF);
 
+  /// Sahifa tepasidagi to'q ko'k panel: ikkala mavzuda bir xil.
+  static const Color navy = Color(0xFF0A1840);
+
+  /// Pastdan chiqadigan oyna ortidagi parda: tungi rejimda ham qoraytiradi.
+  static const Color scrim = Color(0x8C050B1E);
+  static const Color navyLight = Color(0xFF14307E);
+
+  /// To'q panel ustidagi yordamchi matn va grafik.
+  static const Color onNavySoft = Color(0xFFB9C6EC);
+  static const Color onNavyBlue = Color(0xFF6E9BFF);
+
   /// Oq fon ustidagi brend belgilari (ilova ikonkalari foni).
   static const Color paper = Color(0xFFFFFFFF);
 
@@ -24,6 +35,10 @@ abstract final class AppColors {
   /// To'q sariq ogohlantirish foni ("Oz qoldi").
   static Color get warnSoft =>
       isDark ? const Color(0xFF3A2A14) : const Color(0xFFFFF3E3);
+
+  /// Ogohlantirish matni ([warnSoft] ustida o'qiladi).
+  static Color get warnText =>
+      isDark ? const Color(0xFFFFB057) : const Color(0xFFA85400);
 
   /// Kartalar chegarasi: qorong'i mavzuda soya ko'rinmagani uchun ingichka
   /// yorug' chiziq, yorug' mavzuda — yo'q.
@@ -112,6 +127,10 @@ abstract final class AppColors {
   static Color get periwinkle =>
       isDark ? const Color(0xFF1F2A48) : const Color(0xFFDDE3FA);
 
+  /// Ikkinchi darajali tugma matni ([periwinkle] ustida).
+  static Color get onPeriwinkle =>
+      isDark ? const Color(0xFFA9C0FF) : const Color(0xFF0B35D1);
+
   /// Splash progress-bar izi.
   static Color get whiteTrack =>
       isDark ? const Color(0x40FFFFFF) : const Color(0x40FFFFFF);
@@ -129,6 +148,10 @@ abstract final class AppColors {
   /// Segment boshqaruvi foni.
   static Color get segment =>
       isDark ? const Color(0xFF20283A) : const Color(0xFFE3E6F1);
+
+  /// Segmentning tanlangan bo'lagi.
+  static Color get segmentOn =>
+      isDark ? const Color(0xFF3A4766) : const Color(0xFFFFFFFF);
 
   /// Grafik kategoriyalari: ijtimoiy tarmoq, o'yin, video.
   static Color get chartSocial =>

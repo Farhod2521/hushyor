@@ -27,6 +27,20 @@ String formatClock(DateTime t) {
   return '${two(l.hour)}:${two(l.minute)}';
 }
 
+/// Shu paytdagi Toshkent kuni (soatsiz).
+DateTime tashkentDay(DateTime t) {
+  final l = t.toUtc().add(const Duration(hours: 5));
+  return DateTime(l.year, l.month, l.day);
+}
+
+DateTime tashkentToday() => tashkentDay(DateTime.now());
+
+/// API uchun: "2026-12-26".
+String isoDay(DateTime d) {
+  String two(int n) => n.toString().padLeft(2, '0');
+  return '${d.year}-${two(d.month)}-${two(d.day)}';
+}
+
 /// Android SDK raqamidan versiya nomi: 34 → "Android 14".
 String? androidVersionName(int? sdk) => switch (sdk) {
   null => null,
@@ -80,6 +94,14 @@ String formatDay(DateTime d) => trf('{0}, {1}-{2}', [
   d.day,
   _months[d.month - 1].tr,
 ]);
+
+/// "17-dekabr".
+String formatDayShort(DateTime d) =>
+    trf('{0}-{1}', [d.day, _months[d.month - 1].tr]);
+
+/// "Du", "Se".
+String formatWeekdayShort(DateTime d) =>
+    const ['Du', 'Se', 'Ch', 'Pa', 'Ju', 'Sh', 'Ya'][d.weekday - 1].tr;
 
 /// "hozir", "2 daqiqa oldin", "3 soat oldin".
 String formatAgo(int minutes) {

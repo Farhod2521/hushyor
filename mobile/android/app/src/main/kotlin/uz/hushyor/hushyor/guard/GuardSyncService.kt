@@ -24,6 +24,10 @@ class GuardSyncService : Service() {
 
     private var exec: ScheduledExecutorService? = null
     private var lastFull = 0L
+    private val tracker by lazy { LocationTracker(this) }
+
+    /** Xizmat hozir "location" turi bilan ishlayaptimi (Android 14+). */
+    @Volatile private var locationType = false
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -43,6 +47,7 @@ class GuardSyncService : Service() {
     override fun onDestroy() {
         exec?.shutdownNow()
         exec = null
+        tracker.stop()
         super.onDestroy()
     }
 
@@ -52,6 +57,7 @@ class GuardSyncService : Service() {
             stopSelf()
             return
         }
+        runCatching { trackLocation() }
         val now = System.currentTimeMillis()
         val full = now - lastFull > FULL_EVERY_MS
         val outcome = runCatching { SyncWorker.runSync(this, full) }
@@ -60,13 +66,24 @@ class GuardSyncService : Service() {
         if (outcome == SyncWorker.Outcome.UNLINKED) stopSelf()
     }
 
+    /** Ruxsat berilsa kuzatuv boshlanadi, olib qo'yilsa to'xtaydi. */
+    private fun trackLocation() {
+        if (LocationTracker.access(this) != LocationTracker.Access.GRANTED) {
+            tracker.stop()
+            return
+        }
+        if (!locationType) goForeground()
+        tracker.start()
+        tracker.ensureFresh()
+    }
+
     private fun goForeground() {
         val nm = getSystemService(NotificationManager::class.java)
         if (nm.getNotificationChannel(CHANNEL) == null) {
             nm.createNotificationChannel(
                 NotificationChannel(CHANNEL, "Hushyor himoyasi", NotificationManager.IMPORTANCE_LOW)
                     .apply {
-                        description = "Ota-onaga ekran vaqti yuborilayotganini bildiradi"
+                        description = "Ota-onaga ekran vaqti va joylashuv yuborilayotganini bildiradi"
                         setShowBadge(false)
                     },
             )
@@ -77,14 +94,22 @@ class GuardSyncService : Service() {
         val notification = Notification.Builder(this, CHANNEL)
             .setSmallIcon(android.R.drawable.ic_lock_idle_lock)
             .setContentTitle("Hushyor himoyasi yoqilgan")
-            .setContentText("Ekran vaqti ota-onangizga yuborilmoqda")
+            .setContentText("Ekran vaqti va joylashuv ota-onangizga yuborilmoqda")
             .setOngoing(true)
             .setContentIntent(open)
             .build()
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
-            startForeground(NOTIFICATION_ID, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE)
+            val special = ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE
+            val location = ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION
+            // Joylashuv turiga ruxsat bo'lmasa, xizmat baribir ishlayversin.
+            locationType = LocationTracker.access(this) == LocationTracker.Access.GRANTED &&
+                runCatching {
+                    startForeground(NOTIFICATION_ID, notification, special or location)
+                }.isSuccess
+            if (!locationType) startForeground(NOTIFICATION_ID, notification, special)
         } else {
             startForeground(NOTIFICATION_ID, notification)
+            locationType = true
         }
     }
 

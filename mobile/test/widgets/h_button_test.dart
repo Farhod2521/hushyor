@@ -10,10 +10,7 @@ void main() {
     await tester.pumpWidget(
       MaterialApp(
         home: Scaffold(
-          body: HButton(
-            label: 'Boshlash',
-            onPressed: () => pressed = true,
-          ),
+          body: HButton(label: 'Boshlash', onPressed: () => pressed = true),
         ),
       ),
     );
@@ -25,9 +22,7 @@ void main() {
   testWidgets("onPressed null bo'lsa tugma o'chirilgan", (tester) async {
     await tester.pumpWidget(
       const MaterialApp(
-        home: Scaffold(
-          body: HButton(label: 'Boshlash', onPressed: null),
-        ),
+        home: Scaffold(body: HButton(label: 'Boshlash', onPressed: null)),
       ),
     );
 

@@ -1,7 +1,9 @@
 """Farzandlar CRUD testlari (HUSHYOR.md §8.3, M1)."""
 
+import pytest
 from httpx import AsyncClient
 
+from app.core.config import settings
 from app.models.user import User
 
 YEAR = 2014
@@ -89,8 +91,10 @@ async def test_free_plan_quota(
     client: AsyncClient,
     auth: dict[str, str],
     auth_other: dict[str, str],
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """auth foydalanuvchisi FREE (conftest) — 1 farzand, 2-chisi 403."""
+    monkeypatch.setattr(settings, "force_plan", "")
     r = await client.post(
         BASE, json={"name": "Ali", "birth_year": YEAR, "avatar": "boy_1"}, headers=auth
     )
@@ -100,7 +104,7 @@ async def test_free_plan_quota(
         headers=auth,
     )
     assert r.status_code == 403
-    assert r.json()["error"]["code"] == "CHILDREN_LIMIT_REACHED"
+    assert r.json()["detail"]["code"] == "CHILDREN_LIMIT_REACHED"
 
     # PREMIUM foydalanuvchi (auth_other conftest'da plan=premium) 3 tagacha
     for i in range(3):

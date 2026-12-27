@@ -50,11 +50,11 @@ flutter run --flavor parent -t lib/main_parent.dart --dart-define=API_BASE_URL=h
 ## Holat
 
 - [x] M0 — skelet, Docker, dizayn tokenlari
-- [ ] M1 — Telegram kirish + farzandlar CRUD
-- [ ] M2 — Qurilmani ulash
-- [ ] M3 — Limitlar va bloklash
+- [x] M1 — Telegram kirish + farzandlar CRUD
+- [x] M2 — Qurilmani ulash
+- [x] M3 — Limitlar va bloklash
 - [ ] M4 — Sayt filtri
-- [ ] M5 — Joylashuv
+- [x] M5 — Joylashuv
 - [ ] M6 — Himoya
 - [ ] M7 — Sayqal
 

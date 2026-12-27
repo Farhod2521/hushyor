@@ -4,28 +4,24 @@ import android.accessibilityservice.AccessibilityService
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
-import android.graphics.Color
 import android.graphics.PixelFormat
-import android.graphics.Typeface
-import android.graphics.drawable.GradientDrawable
+import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.os.PowerManager
 import android.provider.Settings
 import android.text.TextUtils
 import android.util.Log
-import android.util.TypedValue
-import android.view.Gravity
 import android.view.View
 import android.view.WindowManager
 import android.view.accessibility.AccessibilityEvent
 import android.view.inputmethod.InputMethodManager
-import android.widget.Button
-import android.widget.LinearLayout
 import android.widget.TextView
+import org.json.JSONArray
+import org.json.JSONObject
+import java.time.Instant
 import java.time.LocalDate
 import java.time.ZonedDateTime
-import java.time.format.DateTimeFormatter
 import java.util.concurrent.Executors
 import java.util.concurrent.ScheduledExecutorService
 import java.util.concurrent.TimeUnit
@@ -134,7 +130,25 @@ class GuardAccessibilityService : AccessibilityService() {
                 ).seconds[pkg] ?: 0L
             }.getOrDefault(0L)
         }
-        if (decision is PolicyEngine.Decision.Block) main.post { block(pkg, decision) }
+        if (decision is PolicyEngine.Decision.Block) {
+            main.post { block(pkg, decision) }
+            if (decision.reason == PolicyEngine.Reason.LIMIT) net?.execute { reportLimit(pkg) }
+        }
+    }
+
+    /** "Limit tugadi" signali: har ilova uchun kuniga bir marta yuboriladi. */
+    private fun reportLimit(pkg: String) {
+        val today = LocalDate.now(TASHKENT).toString()
+        val sent = getSharedPreferences("hushyor_events", MODE_PRIVATE)
+        if (sent.getString("limit:$pkg", null) == today) return
+        val api = DeviceApi.of(Credentials(this)) ?: return
+        val event = JSONObject()
+            .put("type", "limit_reached")
+            .put("occurred_at", Instant.now().toString())
+            .put("package_name", pkg)
+        runCatching {
+            api.send("POST", "/device/events", JSONObject().put("events", JSONArray().put(event)))
+        }.onSuccess { sent.edit().putString("limit:$pkg", today).apply() }
     }
 
     /** Rejalashtirilgan vazifada tutilmagan xato keyingi takrorlarni to'xtatadi. */
@@ -194,14 +208,29 @@ class GuardAccessibilityService : AccessibilityService() {
     private fun showOverlay(pkg: String, decision: PolicyEngine.Decision.Block) {
         removeOverlay()
         val wm = getSystemService(WindowManager::class.java)
-        val view = buildOverlay(pkg, decision)
+        val view = BlockScreen(
+            context = this,
+            onClose = ::removeOverlay,
+            onRequest = { requestTime(pkg, it) },
+            onCall = ::openDialer,
+        ).build(BlockScreen.contentFor(appLabel(pkg), decision))
         val params = WindowManager.LayoutParams(
             WindowManager.LayoutParams.MATCH_PARENT,
             WindowManager.LayoutParams.MATCH_PARENT,
             WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
             WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
             PixelFormat.TRANSLUCENT,
-        )
+        ).apply {
+            // Fon status qatori va kamera o'yig'i ostigacha cho'ziladi.
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                layoutInDisplayCutoutMode =
+                    WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
+                fitInsetsTypes = 0
+            } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                layoutInDisplayCutoutMode =
+                    WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
+            }
+        }
         runCatching { wm.addView(view, params) }.onSuccess {
             overlay = view
             main.postDelayed(hideOverlay, OVERLAY_MS)
@@ -216,7 +245,7 @@ class GuardAccessibilityService : AccessibilityService() {
     }
 
     /** Overlay'dagi "+30 daqiqa so'rash". */
-    private fun requestTime(pkg: String, button: Button) {
+    private fun requestTime(pkg: String, button: TextView) {
         button.isEnabled = false
         button.text = "Yuborilmoqda…"
         main.removeCallbacks(hideOverlay)
@@ -224,7 +253,7 @@ class GuardAccessibilityService : AccessibilityService() {
         net?.execute {
             val sent = runCatching {
                 val api = DeviceApi.of(Credentials(this)) ?: error("not linked")
-                api.requestExtraTime(pkg, REQUEST_MINUTES)
+                api.requestExtraTime(pkg, BlockScreen.REQUEST_MINUTES)
             }.isSuccess
             main.post {
                 button.isEnabled = !sent
@@ -238,108 +267,6 @@ class GuardAccessibilityService : AccessibilityService() {
         runCatching {
             startActivity(Intent(Intent.ACTION_DIAL).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
         }
-    }
-
-    private fun dp(v: Int): Int = TypedValue.applyDimension(
-        TypedValue.COMPLEX_UNIT_DIP, v.toFloat(), resources.displayMetrics,
-    ).toInt()
-
-    private fun buildOverlay(pkg: String, decision: PolicyEngine.Decision.Block): View {
-        val label = appLabel(pkg)
-        val until = decision.until?.format(DateTimeFormatter.ofPattern("HH:mm"))
-        val sleep = decision.schedule?.kind == "sleep"
-        val (emoji, title, text) = when (decision.reason) {
-            PolicyEngine.Reason.LOCKED -> Triple(
-                "\uD83D\uDD12", "Telefon qulflangan",
-                "Ota-onangiz telefonni $until gacha qulfladi.",
-            )
-            PolicyEngine.Reason.BLOCKED -> Triple(
-                "\uD83D\uDEAB", "$label bloklangan",
-                "Bu ilovani ota-onangiz bloklab qo‘ygan.",
-            )
-            PolicyEngine.Reason.SCHEDULE -> Triple(
-                if (sleep) "\uD83C\uDF19" else "\u23F0",
-                decision.schedule?.title.orEmpty().ifBlank { "Kun tartibi" },
-                "Ilovalar $until da ochiladi.",
-            )
-            PolicyEngine.Reason.LIMIT -> Triple(
-                "\u23F3", "$label uchun bugungi vaqt tugadi",
-                "Ota-onangiz qo‘ygan kunlik limit tugadi. Ertaga yana ochiladi.",
-            )
-        }
-        val canRequest = decision.reason == PolicyEngine.Reason.LIMIT ||
-            decision.reason == PolicyEngine.Reason.SCHEDULE
-        val canCall = decision.reason == PolicyEngine.Reason.LOCKED ||
-            decision.reason == PolicyEngine.Reason.SCHEDULE
-        return LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            gravity = Gravity.CENTER
-            setPadding(dp(32), dp(32), dp(32), dp(32))
-            background = GradientDrawable(
-                GradientDrawable.Orientation.TL_BR,
-                if (sleep) intArrayOf(Color.parseColor("#0B35D1"), Color.parseColor("#0E1330"))
-                else intArrayOf(Color.parseColor("#1E5BFF"), Color.parseColor("#0B35D1")),
-            )
-            isClickable = true
-            addView(
-                TextView(context).apply {
-                    this.text = emoji
-                    setTextSize(TypedValue.COMPLEX_UNIT_SP, 64f)
-                    gravity = Gravity.CENTER
-                },
-            )
-            addView(
-                TextView(context).apply {
-                    this.text = title
-                    setTextColor(Color.WHITE)
-                    setTextSize(TypedValue.COMPLEX_UNIT_SP, 26f)
-                    typeface = Typeface.DEFAULT_BOLD
-                    gravity = Gravity.CENTER
-                    setPadding(0, dp(24), 0, dp(12))
-                },
-            )
-            addView(
-                TextView(context).apply {
-                    this.text = text
-                    setTextColor(Color.argb(220, 255, 255, 255))
-                    setTextSize(TypedValue.COMPLEX_UNIT_SP, 17f)
-                    gravity = Gravity.CENTER
-                },
-            )
-            addView(overlayButton("Tushunarli", filled = true, top = 40) { removeOverlay() })
-            if (canRequest) {
-                addView(
-                    overlayButton("+$REQUEST_MINUTES daqiqa so‘rash", filled = false, top = 12) {
-                        requestTime(pkg, it)
-                    },
-                )
-            }
-            if (canCall) {
-                addView(
-                    overlayButton("Qo‘ng‘iroq qilish", filled = false, top = 12) { openDialer() },
-                )
-            }
-        }
-    }
-
-    private fun overlayButton(
-        label: String,
-        filled: Boolean,
-        top: Int,
-        onClick: (Button) -> Unit,
-    ): Button = Button(this).apply {
-        text = label
-        isAllCaps = false
-        setTextColor(if (filled) Color.parseColor("#1E5BFF") else Color.WHITE)
-        setTextSize(TypedValue.COMPLEX_UNIT_SP, 17f)
-        background = GradientDrawable().apply {
-            setColor(if (filled) Color.WHITE else Color.argb(50, 255, 255, 255))
-            cornerRadius = dp(28).toFloat()
-        }
-        setOnClickListener { onClick(this) }
-        layoutParams = LinearLayout.LayoutParams(
-            LinearLayout.LayoutParams.MATCH_PARENT, dp(56),
-        ).apply { topMargin = dp(top) }
     }
 
     /** Hech qachon bloklanmaydigan paketlar: o'zimiz, launcher, tizim, klaviatura. */
@@ -361,7 +288,6 @@ class GuardAccessibilityService : AccessibilityService() {
         private const val POLL_SECONDS = 15L
         private const val BLOCK_GAP_MS = 1_500L
         private const val OVERLAY_MS = 8_000L
-        private const val REQUEST_MINUTES = 30
         private const val BACKUP_SYNC_MS = 2 * 60_000L
         private const val SITE_READ_MS = 1_000L
 

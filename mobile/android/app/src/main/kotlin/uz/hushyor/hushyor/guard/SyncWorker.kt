@@ -66,6 +66,7 @@ class SyncWorker(context: Context, params: WorkerParameters) :
             } catch (e: DeviceApi.Unauthorized) {
                 creds.unlinked = true
                 creds.lastError = "unlinked"
+                LocationStore.of(context).clear()
                 GuardSyncService.stop(context)
                 Outcome.UNLINKED
             } catch (e: IOException) {
@@ -76,11 +77,8 @@ class SyncWorker(context: Context, params: WorkerParameters) :
 
     private fun sync(context: Context, creds: Credentials, api: DeviceApi, full: Boolean) {
         val hasUsage = UsageCollector.hasPermission(context)
-        val battery = context.registerReceiver(
-            null, IntentFilter(Intent.ACTION_BATTERY_CHANGED),
-        )
-        val level = battery?.getIntExtra(BatteryManager.EXTRA_LEVEL, -1) ?: -1
-        val scale = battery?.getIntExtra(BatteryManager.EXTRA_SCALE, 100) ?: 100
+        val battery = batteryState(context)
+        val percent = percent(battery)
         val status = battery?.getIntExtra(BatteryManager.EXTRA_STATUS, -1) ?: -1
         val versionName = runCatching {
             context.packageManager.getPackageInfo(context.packageName, 0).versionName
@@ -89,7 +87,7 @@ class SyncWorker(context: Context, params: WorkerParameters) :
         api.send(
             "POST", "/device/heartbeat",
             JSONObject().apply {
-                if (level >= 0) put("battery_level", level * 100 / scale)
+                if (percent != null) put("battery_level", percent)
                 put(
                     "is_charging",
                     status == BatteryManager.BATTERY_STATUS_CHARGING ||
@@ -100,6 +98,10 @@ class SyncWorker(context: Context, params: WorkerParameters) :
                     JSONObject()
                         .put("usage", hasUsage)
                         .put("accessibility", GuardAccessibilityService.isEnabled(context))
+                        .put(
+                            "location",
+                            LocationTracker.access(context) == LocationTracker.Access.GRANTED,
+                        )
                         .put(
                             "battery_unrestricted",
                             context.getSystemService(PowerManager::class.java)
@@ -112,6 +114,10 @@ class SyncWorker(context: Context, params: WorkerParameters) :
 
         // Ota-ona qoidalari (bloklash, limit): xizmat o'chiq bo'lsa ham saqlanadi.
         runCatching { PolicyStore.sync(context, api) }
+            .onFailure { if (it is DeviceApi.Unauthorized) throw it }
+
+        // Joylashuv navbati; yuborilmasa, keyingi safargacha telefonda turadi.
+        runCatching { LocationStore.of(context).flush(api) }
             .onFailure { if (it is DeviceApi.Unauthorized) throw it }
 
         // Ilovalar: ro'yxat o'zgargandagina ikonkalar bilan (trafik tejaladi).
@@ -195,6 +201,17 @@ class SyncWorker(context: Context, params: WorkerParameters) :
             },
         )
     }
+
+    private fun batteryState(context: Context): Intent? =
+        context.registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
+
+    private fun percent(battery: Intent?): Int? {
+        val level = battery?.getIntExtra(BatteryManager.EXTRA_LEVEL, -1) ?: -1
+        val scale = battery?.getIntExtra(BatteryManager.EXTRA_SCALE, 100) ?: 100
+        return if (level >= 0 && scale > 0) level * 100 / scale else null
+    }
+
+    fun batteryPercent(context: Context): Int? = percent(batteryState(context))
 
     private fun sha1(text: String): String =
         MessageDigest.getInstance("SHA-1").digest(text.toByteArray())

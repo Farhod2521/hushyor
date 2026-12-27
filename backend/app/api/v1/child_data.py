@@ -18,6 +18,7 @@ from app.models.device import Device
 from app.models.installed_app import InstalledApp
 from app.models.site_visit import SiteVisit
 from app.models.usage_daily import UsageDaily, UsageHourly
+from app.services.alerts import unread_count
 from app.services.app_catalog import categorize
 from app.services.controls import active_lock, lock_child, today_local
 
@@ -213,9 +214,98 @@ async def dashboard(
         first_use_hour=used_hours[0] if used_hours else None,
         hours=hours,
         top_apps=top_apps,
-        new_alerts=0,
+        new_alerts=await unread_count(session, child.id),
         device=device_state,
     )
+
+
+# --- Statistika (hafta, oy) ----------------------------------------------------
+
+MAX_USAGE_DAYS = 31
+TOP_USAGE_APPS = 10
+
+
+class UsageDayOut(BaseModel):
+    day: date
+    social: int = 0
+    games: int = 0
+    video: int = 0
+    education: int = 0
+    other: int = 0
+
+
+class UsageAppOut(BaseModel):
+    package_name: str
+    label: str
+    category: str
+    seconds: int
+    icon_base64: str | None
+
+
+class UsageOut(BaseModel):
+    days: list[UsageDayOut]
+    total_seconds: int
+    # Shu davrdan oldingi, xuddi shuncha kunlik davr jami.
+    previous_seconds: int
+    apps: list[UsageAppOut]
+
+
+@router.get("/{child_id}/usage", response_model=UsageOut)
+async def usage(
+    child: ChildDep,
+    session: SESSION,
+    from_: Annotated[date, Query(alias="from")],
+    to: Annotated[date, Query()],
+) -> UsageOut:
+    """Kunlik statistika, ikkala chegara ham kiradi."""
+    length = (to - from_).days + 1
+    if not 1 <= length <= MAX_USAGE_DAYS:
+        raise HTTPException(status_code=422, detail={
+            "code": "BAD_RANGE", "message": f"1 kundan {MAX_USAGE_DAYS} kungacha",
+        })
+    device_ids = await _device_ids(session, child.id)
+    days = [UsageDayOut(day=from_ + timedelta(days=i)) for i in range(length)]
+    out = UsageOut(days=days, total_seconds=0, previous_seconds=0, apps=[])
+    if not device_ids:
+        return out
+    meta = await _apps_meta(session, device_ids)
+    rows = await session.execute(
+        select(UsageDaily.day, UsageDaily.package_name, func.sum(UsageDaily.foreground_seconds))
+        .where(UsageDaily.device_id.in_(device_ids), UsageDaily.day.between(from_, to))
+        .group_by(UsageDaily.day, UsageDaily.package_name)
+    )
+    by_app: dict[str, int] = {}
+    for day, pkg, value in rows:
+        seconds = int(value or 0)
+        by_app[pkg] = by_app.get(pkg, 0) + seconds
+        slot = days[(day - from_).days]
+        cat = meta[pkg].category if pkg in meta else categorize(pkg, None)
+        setattr(slot, cat, getattr(slot, cat) + seconds)
+    out.total_seconds = sum(by_app.values())
+    out.previous_seconds = int(
+        await session.scalar(
+            select(func.sum(UsageDaily.foreground_seconds)).where(
+                UsageDaily.device_id.in_(device_ids),
+                UsageDaily.day.between(
+                    from_ - timedelta(days=length), from_ - timedelta(days=1)
+                ),
+            )
+        )
+        or 0
+    )
+    top = sorted(by_app.items(), key=lambda kv: -kv[1])[:TOP_USAGE_APPS]
+    out.apps = [
+        UsageAppOut(
+            package_name=pkg,
+            label=meta[pkg].label if pkg in meta else pkg.rsplit(".", 1)[-1],
+            category=meta[pkg].category if pkg in meta else categorize(pkg, None),
+            seconds=sec,
+            icon_base64=meta[pkg].icon_base64 if pkg in meta else None,
+        )
+        for pkg, sec in top
+        if sec >= 60
+    ]
+    return out
 
 
 # --- Ilovalar -----------------------------------------------------------------

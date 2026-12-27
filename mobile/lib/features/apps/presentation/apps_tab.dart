@@ -406,9 +406,9 @@ class ChangeChip extends StatelessWidget {
           ),
           const SizedBox(width: 3),
           Text(
-            trf('{0}{1}% kechagiga nisbatan', [sign, percent.abs()]),
+            trf('{0}{1}% kechagidan', [sign, percent.abs()]),
             style: AppTypography.caption.copyWith(
-              fontSize: 11.5,
+              fontSize: 13,
               color: fg,
               fontWeight: FontWeight.w600,
             ),
@@ -642,7 +642,11 @@ class _AppRow extends StatelessWidget {
                 ),
                 Text(
                   '${formatMinutes(app.minutes)} / '
-                  '${limit == null ? 'Cheklovsiz' : formatLimit(limit)}',
+                  '${app.blocked
+                      ? 'Bloklangan'.tr
+                      : limit == null
+                      ? 'Cheklovsiz'.tr
+                      : formatLimit(limit)}',
                   style: AppTypography.caption.copyWith(fontSize: 12),
                 ),
                 const SizedBox(height: 6),
@@ -662,7 +666,7 @@ class _AppRow extends StatelessWidget {
                         '$percent%',
                         textAlign: TextAlign.right,
                         style: AppTypography.caption.copyWith(
-                          fontSize: 12,
+                          fontSize: 13,
                           color: AppColors.ink,
                           fontWeight: FontWeight.w600,
                         ),
@@ -674,9 +678,9 @@ class _AppRow extends StatelessWidget {
             ),
           ),
           const SizedBox(width: AppSpacing.sm),
-          AppStatusPill(
-            blocked: app.blocked,
-            onTap: () => toggleAppBlocked(context, app),
+          AppAccessSwitch(
+            app: app,
+            onChanged: () => toggleAppBlocked(context, app),
           ),
           Pressable(
             onTap: () => showAppActions(context, app),
@@ -782,58 +786,30 @@ Future<void> toggleAppBlocked(BuildContext context, AppRule app) async {
     );
 }
 
-/// "Ruxsat etilgan" / "Bloklangan" tugmasi; bosilsa holat almashadi.
-class AppStatusPill extends StatelessWidget {
-  const AppStatusPill({
-    required this.blocked,
-    required this.onTap,
-    this.width = 112,
+/// Yoqilgan — ilovaga ruxsat bor, o'chirilgan — bloklangan.
+class AppAccessSwitch extends StatelessWidget {
+  const AppAccessSwitch({
+    required this.app,
+    required this.onChanged,
     super.key,
   });
 
-  final bool blocked;
-  final VoidCallback? onTap;
-  final double width;
+  final AppRule app;
+
+  /// null — hozircha o'zgartirib bo'lmaydi.
+  final VoidCallback? onChanged;
 
   @override
   Widget build(BuildContext context) {
-    final color = blocked ? AppColors.crimson : AppColors.mintText;
-    return Pressable(
-      onTap: onTap,
-      semanticLabel: blocked ? 'Bloklangan'.tr : 'Ruxsat etilgan'.tr,
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 200),
-        width: width,
-        height: 36,
-        padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm),
-        decoration: BoxDecoration(
-          color: blocked ? AppColors.crimsonSoft : AppColors.greenSoft,
-          borderRadius: AppRadii.pill,
-        ),
-        child: FittedBox(
-          fit: BoxFit.scaleDown,
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(
-                blocked
-                    ? CupertinoIcons.nosign
-                    : CupertinoIcons.checkmark_circle_fill,
-                size: 16,
-                color: blocked ? AppColors.crimson : AppColors.green,
-              ),
-              const SizedBox(width: 5),
-              Text(
-                blocked ? 'Bloklangan'.tr : 'Ruxsat etilgan'.tr,
-                style: AppTypography.caption.copyWith(
-                  fontSize: 12.5,
-                  color: color,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-            ],
-          ),
-        ),
+    final change = onChanged;
+    return Semantics(
+      label:
+          '${app.name}: '
+          '${app.blocked ? 'Bloklangan'.tr : 'Ruxsat etilgan'.tr}',
+      child: CupertinoSwitch(
+        value: !app.blocked,
+        activeTrackColor: AppColors.green,
+        onChanged: change == null ? null : (_) => change(),
       ),
     );
   }

@@ -19,16 +19,18 @@ class AppUser {
   const AppUser({
     required this.id,
     required this.telegramId,
-    required this.language, required this.plan, this.firstName,
+    required this.language,
+    required this.plan,
+    this.firstName,
   });
 
   factory AppUser.fromJson(Map<String, dynamic> json) => AppUser(
-        id: json['id'] as String,
-        telegramId: json['telegram_id'] as int,
-        firstName: json['first_name'] as String?,
-        language: json['language'] as String? ?? 'uz',
-        plan: json['plan'] as String? ?? 'free',
-      );
+    id: json['id'] as String,
+    telegramId: json['telegram_id'] as int,
+    firstName: json['first_name'] as String?,
+    language: json['language'] as String? ?? 'uz',
+    plan: json['plan'] as String? ?? 'free',
+  );
 
   final String id;
   final int telegramId;
@@ -45,8 +47,7 @@ class AuthRepository {
   /// POST /auth/telegram/start — login token va bot URL oladi.
   Future<TelegramLoginStart> telegramStart(String clientNonce) async {
     try {
-      final resp =
-          await _client.dio.post<Map<String, dynamic>>(
+      final resp = await _client.dio.post<Map<String, dynamic>>(
         '/auth/telegram/start',
         data: {'client_nonce': clientNonce},
       );
@@ -67,21 +68,16 @@ class AuthRepository {
     required String clientNonce,
   }) async {
     try {
-      final resp =
-          await _client.dio.post<Map<String, dynamic>>(
+      final resp = await _client.dio.post<Map<String, dynamic>>(
         '/auth/telegram/status',
-        data: {
-          'login_token': loginToken,
-          'client_nonce': clientNonce,
-        },
+        data: {'login_token': loginToken, 'client_nonce': clientNonce},
       );
       final data = resp.data ?? <String, dynamic>{};
       final status = data['status'] as String;
       if (status != 'confirmed') {
         return const AuthPollResult.pending();
       }
-      final user =
-          AppUser.fromJson(data['user'] as Map<String, dynamic>);
+      final user = AppUser.fromJson(data['user'] as Map<String, dynamic>);
       await _client.saveTokens(
         accessToken: data['access_token'] as String,
         refreshToken: data['refresh_token'] as String,

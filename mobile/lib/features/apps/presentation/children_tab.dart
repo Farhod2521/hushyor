@@ -661,7 +661,7 @@ class _Actions extends StatelessWidget {
             child: Pressable(
               onTap: onTap,
               child: Container(
-                height: 92,
+                height: 98,
                 padding: const EdgeInsets.symmetric(
                   horizontal: AppSpacing.xs,
                   vertical: AppSpacing.md,
@@ -673,7 +673,7 @@ class _Actions extends StatelessWidget {
                 ),
                 child: Column(
                   children: [
-                    Icon(icon, size: 25, color: tone.deep),
+                    IconBadge(icon: icon, tone: tone, size: 32),
                     const SizedBox(height: 6),
                     Expanded(
                       child: Text(

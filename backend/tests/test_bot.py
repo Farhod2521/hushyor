@@ -24,7 +24,7 @@ from app.bot.ui import IconFallback
 from app.core.config import settings
 from app.db.redis import get_redis
 from app.models.user import User
-from app.services.bot_queue import pop_time_request
+from app.services.bot_queue import pop_item
 from app.services.controls import today_local
 from app.services.login_store import LoginStore
 from tests.test_controls import PKG, _ask, _policy, _setup
@@ -167,7 +167,7 @@ async def test_every_child_button_works(
     assert actions >= {
         "child", "children", "stats", "apps", "app", "rule", "sites", "sched", "schedset",
         "lockpick", "lock", "unlock", "menu", "statsall", "reqs", "support", "supportend",
-        "langpick", "lang", "help",
+        "langpick", "lang", "help", "loc",
     }
 
 
@@ -211,7 +211,7 @@ async def test_time_request_is_pushed_and_approved(
 ) -> None:
     _, dev = await _setup(client, auth)
     asked = await _ask(client, dev)
-    assert await pop_time_request(get_redis()) == asked["id"]
+    assert await pop_item(get_redis()) == asked["id"]
     await bot_requests.notify_parent(phone.bot, asked["id"])
     [note] = phone.api.calls
     assert note.chat_id == phone.id and "Ali" in note.text and "YouTube" in note.text
@@ -385,3 +385,30 @@ async def test_menu_survives_rejected_icons(phone: Phone) -> None:
     menu = (await phone.send("/start"))[-1]
     assert menu.reply_markup.inline_keyboard[0][0].icon_custom_emoji_id is None
     assert "Farzandlarim" in buttons(menu)
+
+
+async def test_location_screen_and_alert_message(
+    client: AsyncClient, auth: dict[str, str], phone: Phone
+) -> None:
+    cid, dev = await _setup(client, auth)
+    place = {"name": "Maktab <1>", "kind": "school", "lat": 41.3, "lon": 69.2}
+    r = await client.post(f"{BASE}/children/{cid}/places", json=place, headers=auth)
+    assert r.status_code == 201
+    now = datetime.now(UTC).isoformat()
+    points = [{"recorded_at": now, "lat": 41.3, "lon": 69.2, "accuracy_m": 9}]
+    r = await client.post(f"{BASE}/device/locations", json={"points": points}, headers=dev)
+    assert r.status_code == 204
+
+    item = await pop_item(get_redis())
+    assert item is not None
+    await bot_requests.notify_alert(phone.bot, item.removeprefix("alert:"))
+    sent = phone.api.calls[-1]
+    assert sent.chat_id == phone.id
+    assert "Ali" in sent.text
+    assert "Maktab &lt;1&gt;" in sent.text
+
+    card = (await phone.press(data_for(sent, "child")))[0]
+    screen = (await phone.press(data_for(card, "loc")))[0]
+    assert "Maktab &lt;1&gt;" in screen.text
+    pin = (await phone.press(data_for(screen, "locmap")))[0]
+    assert (pin.latitude, pin.longitude) == (41.3, 69.2)

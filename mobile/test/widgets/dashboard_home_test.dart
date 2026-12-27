@@ -1,16 +1,26 @@
 // Bosh sahifa: o'z telefoni kartalari va farzandlar ro'yxati to'g'ri
 // chiziladi, kichik ekranda ham overflow yo'q.
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:hushyor/core/l10n/l10n.dart';
+import 'package:hushyor/features/alerts/alerts_api.dart';
 import 'package:hushyor/features/apps/domain/app_rule.dart';
 import 'package:hushyor/features/dashboard/domain/dashboard.dart';
 import 'package:hushyor/features/dashboard/presentation/dashboard_cubit.dart';
 import 'package:hushyor/features/dashboard/presentation/dashboard_page.dart';
+import 'package:hushyor/features/location/domain/location.dart';
+import 'package:hushyor/features/location/presentation/hushyor_map.dart';
 import 'package:hushyor/features/schedules/domain/schedule.dart';
 
 class _Repo implements DashboardRepository {
+  _Repo({this.guardOn = true});
+
+  final bool guardOn;
+  final locked = <String>[];
+
   @override
   Future<List<ChildProfile>> children() async => const [
     ChildProfile(
@@ -22,27 +32,28 @@ class _Repo implements DashboardRepository {
   ];
 
   @override
-  Future<DashboardSummary> summary(String childId) async =>
-      const DashboardSummary(
-        hours: [HourUsage(hour: 9, social: 120, video: 85)],
-        limitMinutes: 240,
-        topApps: [
-          AppUsage(name: 'Instagram', minutes: 120),
-          AppUsage(name: 'YouTube', minutes: 85, ruleMode: 'blocked'),
-        ],
-        newAlerts: 0,
-        protectionOk: true,
-        deviceName: 'Xiaomi',
-        deviceModel: 'Xiaomi 23090RA98G',
-        androidSdk: 34,
-        batteryPercent: 64,
-        launches: 47,
-        firstUseHour: 8,
-        changePercent: -24,
-      );
+  Future<DashboardSummary> summary(String childId) async => DashboardSummary(
+    guardOn: guardOn,
+    hours: const [HourUsage(hour: 9, social: 120, video: 85)],
+    limitMinutes: 240,
+    topApps: const [
+      AppUsage(name: 'Instagram', minutes: 120),
+      AppUsage(name: 'YouTube', minutes: 85, ruleMode: 'blocked'),
+    ],
+    newAlerts: 0,
+    protectionOk: true,
+    deviceName: 'Xiaomi',
+    deviceModel: 'Xiaomi 23090RA98G',
+    androidSdk: 34,
+    batteryPercent: 64,
+    launches: 47,
+    firstUseHour: 8,
+    changePercent: -24,
+  );
 
   @override
-  Future<void> lockNow(String childId, {int? minutes}) async {}
+  Future<void> lockNow(String childId, {int? minutes}) async =>
+      locked.add('$childId $minutes');
 
   @override
   Future<void> unlock(String childId) async {}
@@ -109,10 +120,26 @@ class _SchedulesRepo implements SchedulesRepository {
   Future<void> delete(String childId, String scheduleId) async {}
 }
 
+class _LocationRepo extends Fake implements LocationRepository {
+  @override
+  Future<ChildLocation> latest(String childId) async =>
+      const ChildLocation(paired: true, permission: true);
+
+  @override
+  Future<List<Place>> places(String childId) async => const [];
+}
+
+class _AlertsRepo extends Fake implements AlertsRepository {
+  @override
+  Future<AlertsPageData> list({String? cursor}) async =>
+      const AlertsPageData([], null);
+}
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   setUp(() {
+    HushyorMap.tilesEnabled = false;
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(const MethodChannel('uz.hushyor/guard'), (
           call,
@@ -138,7 +165,8 @@ void main() {
       tester.view.physicalSize = size * 3;
       tester.view.devicePixelRatio = 3;
       addTearDown(tester.view.reset);
-      final cubit = DashboardCubit(_Repo());
+      final repo = _Repo();
+      final cubit = DashboardCubit(repo);
       await cubit.load();
       await tester.pumpWidget(
         MaterialApp(
@@ -148,6 +176,12 @@ void main() {
                 RepositoryProvider<AppsRepository>.value(value: _AppsRepo()),
                 RepositoryProvider<SchedulesRepository>.value(
                   value: _SchedulesRepo(),
+                ),
+                RepositoryProvider<LocationRepository>.value(
+                  value: _LocationRepo(),
+                ),
+                RepositoryProvider<AlertsRepository>.value(
+                  value: _AlertsRepo(),
                 ),
               ],
               child: BlocProvider.value(
@@ -162,10 +196,28 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      expect(find.text('Bugungi holat'), findsOneWidget);
-      // Panel farzandlar ma'lumotidan: 205 / 240 daqiqa — "Oz qoldi".
+      expect(find.text('Hammasi joyida'), findsOneWidget);
+      expect(find.text('3 s 25 daq'), findsOneWidget);
+      await tester.tap(find.byIcon(CupertinoIcons.bell));
+      await tester.pumpAndSettle();
+      expect(find.text('Hozircha signal yo‘q'), findsOneWidget);
+      await tester.tap(find.byIcon(CupertinoIcons.chevron_left));
+      await tester.pumpAndSettle();
+      // Farzand kartasi: 205 / 240 daqiqa — "Oz qoldi".
       expect(find.text('Oz qoldi'), findsOneWidget);
-      expect(find.text('Instagram'), findsWidgets);
+      expect(find.text('35 daq qoldi'), findsOneWidget);
+      // Qulflash to'g'ridan-to'g'ri kartadan.
+      await tester.ensureVisible(find.text('Qulflash'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Qulflash'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('30 daqiqa'));
+      await tester.pumpAndSettle();
+      expect(repo.locked, ['c1 30']);
+      ScaffoldMessenger.of(
+        tester.element(find.byType(DashboardPage)),
+      ).removeCurrentSnackBar();
+      await tester.pumpAndSettle();
       await tester.scrollUntilVisible(
         find.text('Shohrux Abdukarimov'),
         200,
@@ -177,11 +229,8 @@ void main() {
       // Farzand sahifasi.
       await tester.tap(find.text('Shohrux Abdukarimov'));
       await tester.pumpAndSettle();
-      expect(find.text('Kunlik limit: 4 soat'), findsOneWidget);
-      expect(find.text('Ilovalar bugun'), findsOneWidget);
-      expect(find.text('Bloklangan'), findsOneWidget);
-      expect(find.text('Ruxsat etilgan'), findsNWidgets(3));
-      expect(find.text('Ilova 5'), findsNothing);
+      expect(find.text('35 daq qoldi'), findsOneWidget);
+      expect(find.text('Ijtimoiy tarmoq'), findsOneWidget);
       final detailList = find
           .descendant(
             of: find.byType(ChildDetailPage),
@@ -192,6 +241,9 @@ void main() {
       await tester.scrollUntilVisible(more, 200, scrollable: detailList);
       await tester.drag(detailList, const Offset(0, -150));
       await tester.pumpAndSettle();
+      expect(find.text('Ilova 5'), findsNothing);
+      expect(find.textContaining('· Bloklangan'), findsOneWidget);
+      expect(find.byType(CupertinoSwitch), findsNWidgets(4));
       await tester.tap(more);
       await tester.pumpAndSettle();
       await tester.scrollUntilVisible(
@@ -204,19 +256,55 @@ void main() {
       expect(tester.takeException(), isNull);
 
       // Bo'limlar: Telegram va Sayt.
-      final telegram = find.text('Telegram hisobot');
+      final telegram = find.text('Telegram');
       await tester.scrollUntilVisible(telegram, -200, scrollable: detailList);
       await tester.pumpAndSettle();
       await tester.tap(telegram);
       await tester.pumpAndSettle();
       expect(find.text('Bugun Telegram ishlatilmagan'), findsOneWidget);
-      await tester.tap(find.text('Sayt hisobot'));
+      await tester.tap(find.text('Saytlar'));
       await tester.pumpAndSettle();
       expect(find.text('youtube.com'), findsOneWidget);
       expect(find.text('4 marta · 15 daq · Chrome'), findsOneWidget);
       expect(find.text('10:15'), findsOneWidget);
       expect(tester.takeException(), isNull);
+
+      final location = find.text('Joylashuv');
+      await tester.scrollUntilVisible(location, -200, scrollable: detailList);
+      await tester.pumpAndSettle();
+      await tester.tap(location);
+      await tester.pumpAndSettle();
+      expect(find.text('Hali joylashuv kelmagan'), findsOneWidget);
+      expect(tester.takeException(), isNull);
       await cubit.close();
     });
   }
+
+  testWidgets('himoya o‘chiq bo‘lsa, bosh sahifa ogohlantiradi (ruscha)', (
+    tester,
+  ) async {
+    L10n.lang = AppLang.ru;
+    addTearDown(() => L10n.lang = AppLang.uzLatn);
+    tester.view.physicalSize = const Size(360, 780) * 3;
+    tester.view.devicePixelRatio = 3;
+    addTearDown(tester.view.reset);
+    final cubit = DashboardCubit(_Repo(guardOn: false));
+    await cubit.load();
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: BlocProvider.value(
+            value: cubit,
+            child: DashboardPage(parentName: 'Azizbek', onOpenSettings: () {}),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Требуют внимания: 1'), findsOneWidget);
+    expect(find.text('Без защиты'), findsOneWidget);
+    expect(find.text('Всё в порядке'), findsNothing);
+    expect(tester.takeException(), isNull);
+    await cubit.close();
+  });
 }

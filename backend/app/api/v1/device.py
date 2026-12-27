@@ -1,17 +1,18 @@
 """Device API — farzand qurilmaga token bilan (HUSHYOR.md §8.5, §8.6)."""
 
 import secrets
-from datetime import UTC, date, datetime
-from typing import Annotated
+from datetime import UTC, date, datetime, timedelta
+from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends, Header, HTTPException, Request, Response
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
-from pydantic import BaseModel, Field
+from pydantic import AwareDatetime, BaseModel, Field
 from sqlalchemy import delete, select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 from uuid_utils import uuid7
 
+from app.core.config import settings
 from app.core.security import hash_token
 from app.db.redis import get_redis
 from app.db.session import get_session
@@ -23,9 +24,10 @@ from app.models.schedule import Schedule
 from app.models.site_visit import SiteVisit
 from app.models.time_request import TimeRequest
 from app.models.usage_daily import UsageDaily, UsageHourly
-from app.services import controls
+from app.services import alerts, controls
 from app.services.app_catalog import categorize, looks_like_gambling
 from app.services.bot_queue import push_time_request
+from app.services.locations import save_points
 from app.services.pairing_store import PairingStore
 
 router = APIRouter(tags=["device"])
@@ -155,10 +157,21 @@ async def heartbeat(
         device.is_charging = body.is_charging
     if body.app_version:
         device.app_version = body.app_version
-    if body.protection is not None:
-        device.protection = {**device.protection, **body.protection}
     child = await session.get(Child, device.child_id)
+    created: list[tuple[str, str | None]] = []
+    if body.protection is not None:
+        before = device.protection
+        device.protection = {**before, **body.protection}
+        for component in alerts.WATCHED_PROTECTION:
+            if child and before.get(component) and not device.protection.get(component):
+                created.append((
+                    "protection_disabled",
+                    await alerts.create_alert(
+                        session, child, "protection_disabled", {"component": component}
+                    ),
+                ))
     await session.commit()
+    await alerts.deliver(created)
     return HeartbeatOut(
         server_time=datetime.now(UTC).isoformat(),
         policy_version=child.policy_version if child else 1,
@@ -349,6 +362,74 @@ async def post_sites(body: SitesIn, device: CurrentDevice, session: SESSION) -> 
             )
         )
     device.last_seen_at = datetime.now(UTC)
+    await session.commit()
+
+
+# --- Joylashuv va hodisalar --------------------------------------------------------
+
+
+class LocationPoint(BaseModel):
+    recorded_at: AwareDatetime
+    lat: float = Field(ge=-90, le=90)
+    lon: float = Field(ge=-180, le=180)
+    accuracy_m: float | None = Field(default=None, ge=0, le=100_000)
+    speed_mps: float | None = Field(default=None, ge=0, le=1_000)
+    battery: int | None = Field(default=None, ge=0, le=100)
+
+
+class LocationsIn(BaseModel):
+    points: list[LocationPoint] = Field(min_length=1, max_length=500)
+
+
+@router.post("/device/locations", status_code=204)
+async def post_locations(body: LocationsIn, device: CurrentDevice, session: SESSION) -> None:
+    now = datetime.now(UTC)
+    oldest = now - timedelta(days=settings.location_retention_days)
+    # Soati noto'g'ri telefonning kelajakdagi nuqtasi "oxirgi joy"ni buzmasin.
+    points = [p for p in body.points if oldest < p.recorded_at < now + timedelta(minutes=5)]
+    child = await session.get(Child, device.child_id)
+    if child is None or not points:
+        return
+    await lock_device(session, device)
+    device.last_seen_at = now
+    await save_points(session, device, child, points)
+
+
+class EventIn(BaseModel):
+    type: Literal["limit_reached"]
+    occurred_at: AwareDatetime
+    package_name: str = Field(min_length=1, max_length=128)
+
+
+class EventsIn(BaseModel):
+    events: list[EventIn] = Field(max_length=200)
+
+
+@router.post("/device/events", status_code=204)
+async def post_events(body: EventsIn, device: CurrentDevice, session: SESSION) -> None:
+    """Limit tugashi: har ilova uchun kuniga bitta signal."""
+    child = await session.get(Child, device.child_id)
+    if child is None:
+        return
+    now = datetime.now(UTC)
+    for e in body.events:
+        if abs(now - e.occurred_at) > timedelta(days=2):
+            continue
+        label = await session.scalar(
+            select(InstalledApp.label).where(
+                InstalledApp.device_id == device.id,
+                InstalledApp.package_name == e.package_name,
+            )
+        )
+        day = e.occurred_at.astimezone(controls.TASHKENT).date()
+        await alerts.create_alert(
+            session,
+            child,
+            e.type,
+            {"package": e.package_name, "label": label or e.package_name},
+            occurred_at=e.occurred_at,
+            dedupe_key=f"limit:{child.id}:{day}:{e.package_name}",
+        )
     await session.commit()
 
 

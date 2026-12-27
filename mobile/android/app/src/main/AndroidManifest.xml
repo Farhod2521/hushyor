@@ -10,6 +10,14 @@
     <!-- Farzand telefonida doimiy himoya xizmati (GuardSyncService). -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_LOCATION" />
+    <!-- Joylashuv faqat farzand telefonida, foydalanuvchi ruxsat bergandan
+         keyin olinadi (LocationTracker). -->
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
+    <uses-permission android:name="android.permission.ACCESS_BACKGROUND_LOCATION" />
+    <uses-feature android:name="android.hardware.location" android:required="false" />
+    <uses-feature android:name="android.hardware.location.gps" android:required="false" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
@@ -60,11 +68,11 @@
                 android:name="android.accessibilityservice"
                 android:resource="@xml/guard_accessibility" />
         </service>
-        <!-- Ota-onaga har daqiqada ekran vaqti va holat yuborish. -->
+        <!-- Ota-onaga har daqiqada ekran vaqti, joylashuv va holat yuborish. -->
         <service
             android:name=".guard.GuardSyncService"
             android:exported="false"
-            android:foregroundServiceType="specialUse">
+            android:foregroundServiceType="specialUse|location">
             <property
                 android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
                 android:value="Parental control: sends the child's screen time to the linked parent" />

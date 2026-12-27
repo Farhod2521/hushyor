@@ -137,7 +137,8 @@ void main() {
     await tester.pumpAndSettle();
     expect(repo.rows.single.kind, ScheduleKind.sleep);
     expect(repo.rows.single.enabled, isTrue);
-    expect(find.text('Uyqu vaqti'), findsOneWidget);
+    // Ro‘yxatda va hafta ko‘rinishida.
+    expect(find.text('Uyqu vaqti'), findsNWidgets(2));
 
     // Saqlanmasa, tugma joyiga qaytadi va xabar chiqadi.
     repo.fail = true;
@@ -152,7 +153,7 @@ void main() {
     await tester.pump(const Duration(seconds: 5));
     await tester.pumpAndSettle();
 
-    await tester.tap(find.text('Uyqu vaqti'));
+    await tester.tap(find.text('Uyqu vaqti').first);
     await tester.pumpAndSettle();
     expect(find.text('Tugashi (ertasiga)'), findsOneWidget);
     await tester.tap(find.text('Ya'));
@@ -161,7 +162,13 @@ void main() {
     await tester.pumpAndSettle();
     expect(repo.rows.single.days, 63);
 
-    await tester.tap(find.text('Uyqu vaqti'));
+    await tester.tap(find.text('Uyqu vaqti').first);
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(
+      find.text('O‘chirib tashlash'),
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
     await tester.pumpAndSettle();
     await tester.tap(find.text('O‘chirib tashlash'));
     await tester.pumpAndSettle();

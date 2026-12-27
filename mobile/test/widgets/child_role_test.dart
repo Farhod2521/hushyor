@@ -73,7 +73,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Abdikarimov Farhod'), findsOneWidget);
       expect(find.text('Xiaomi 23090RA98G  ·  '), findsNothing);
-      expect(find.text('-50%'), findsOneWidget);
+      expect(find.text('−50% kechagidan'), findsOneWidget);
       expect(find.text('Barchasini ko‘rish (5)'), findsOneWidget);
       expect(tester.takeException(), isNull);
 

@@ -1,4 +1,4 @@
-"""Farzandning "+vaqt" so'rovlari: darhol xabar, tasdiqlash va rad etish."""
+"""Farzandning "+vaqt" so'rovlari va signallar: darhol xabar, tasdiqlash, rad etish."""
 
 import asyncio
 
@@ -19,6 +19,7 @@ from app.api.v1.controls import (
     reject_request,
 )
 from app.bot import keyboards as kb
+from app.bot import views
 from app.bot.handlers.login import ask_phone
 from app.bot.middleware import texts_for
 from app.bot.texts import T
@@ -26,10 +27,11 @@ from app.bot.ui import edit
 from app.core.logging import get_logger
 from app.db.redis import get_redis
 from app.db.session import session_factory
+from app.models.alert import Alert
 from app.models.child import Child
 from app.models.time_request import TimeRequest
 from app.models.user import User
-from app.services.bot_queue import pop_time_request
+from app.services.bot_queue import ALERT_PREFIX, pop_item
 
 logger = get_logger(__name__)
 router = Router()
@@ -120,13 +122,32 @@ async def notify_parent(bot: Bot, request_id: str) -> None:
     )
 
 
+async def notify_alert(bot: Bot, alert_id: str) -> None:
+    async with session_factory() as session:
+        alert = await session.get(Alert, alert_id)
+        child = await session.get(Child, alert.child_id) if alert else None
+        parent = await session.get(User, alert.parent_id) if alert else None
+        if alert is None or child is None or parent is None or child.deleted_at is not None:
+            return
+    t = await texts_for(parent.telegram_id)
+    await bot.send_message(
+        parent.telegram_id,
+        views.alert_text(t, alert, child.name),
+        reply_markup=kb.rows([kb.btn(child.name, "child", child.id, style=kb.BLUE)]),
+    )
+
+
 async def notify_loop(bot: Bot) -> None:
-    """API navbatga qo'ygan so'rovlarni ota-onaga yuborib turadi."""
+    """API navbatga qo'ygan so'rov va signallarni ota-onaga yuborib turadi."""
     while True:
         try:
-            request_id = await pop_time_request(get_redis())
-            if request_id:
-                await notify_parent(bot, request_id)
+            item = await pop_item(get_redis())
+            if item is None:
+                continue
+            if item.startswith(ALERT_PREFIX):
+                await notify_alert(bot, item.removeprefix(ALERT_PREFIX))
+            else:
+                await notify_parent(bot, item)
         except TelegramAPIError as e:
             # Masalan, ota-ona botni to'xtatgan: so'rov ilovada baribir ko'rinadi.
             logger.warning("time_request_notify_failed", error=str(e))

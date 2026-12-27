@@ -76,12 +76,12 @@ class EmptyState extends StatelessWidget {
   }
 }
 
-/// Katta ikonka, atrofida yumshoq halqalar va kichik nuqtalar.
+/// Katta ikonka, atrofida yumshoq halqalar.
 class OrbitArt extends StatelessWidget {
   const OrbitArt({
     required this.icon,
     this.tone = BadgeTone.blue,
-    this.size = 220,
+    this.size = 168,
     super.key,
   });
 
@@ -96,7 +96,7 @@ class OrbitArt extends StatelessWidget {
       child: CustomPaint(
         painter: _OrbitPainter(tone),
         child: Center(
-          child: IconBadge(icon: icon, tone: tone, size: size * 0.42),
+          child: IconBadge(icon: icon, tone: tone, size: size * 0.36),
         ),
       ),
     );
@@ -127,18 +127,6 @@ class _OrbitPainter extends CustomPainter {
         ..strokeWidth = 1.5
         ..color = tone.deep.withValues(alpha: 0.16),
     );
-    // Nuqtalar aynan orbita chizig'ida turadi.
-    for (final (angle, s, color) in [
-      (-0.6, 6.5, AppColors.chartVideo),
-      (2.7, 8.0, AppColors.chartSocial),
-      (-2.2, 4.5, AppColors.chartGames),
-    ]) {
-      canvas.drawCircle(
-        c + Offset.fromDirection(angle, r * 0.88),
-        s,
-        Paint()..color = color,
-      );
-    }
   }
 
   @override

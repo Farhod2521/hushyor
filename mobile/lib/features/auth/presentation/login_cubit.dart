@@ -105,9 +105,6 @@ class LoginCubit extends Cubit<LoginState> {
     final rnd = Random.secure();
     const chars =
         'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789';
-    return List.generate(
-      32,
-      (_) => chars[rnd.nextInt(chars.length)],
-    ).join();
+    return List.generate(32, (_) => chars[rnd.nextInt(chars.length)]).join();
   }
 }
