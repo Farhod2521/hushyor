@@ -815,6 +815,63 @@ class AppAccessSwitch extends StatelessWidget {
   }
 }
 
+/// "Ruxsat etilgan" / "Bloklangan" tugmasi; bosilsa holat almashadi.
+class AppStatusPill extends StatelessWidget {
+  const AppStatusPill({
+    required this.blocked,
+    required this.onTap,
+    this.width = 112,
+    super.key,
+  });
+
+  final bool blocked;
+  final VoidCallback? onTap;
+  final double width;
+
+  @override
+  Widget build(BuildContext context) {
+    final color = blocked ? AppColors.crimson : AppColors.mintText;
+    return Pressable(
+      onTap: onTap,
+      semanticLabel: blocked ? 'Bloklangan'.tr : 'Ruxsat etilgan'.tr,
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 200),
+        width: width,
+        height: 36,
+        padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm),
+        decoration: BoxDecoration(
+          color: blocked ? AppColors.crimsonSoft : AppColors.greenSoft,
+          borderRadius: AppRadii.pill,
+        ),
+        child: FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(
+                blocked
+                    ? CupertinoIcons.nosign
+                    : CupertinoIcons.checkmark_circle_fill,
+                size: 16,
+                color: blocked ? AppColors.crimson : AppColors.green,
+              ),
+              const SizedBox(width: 5),
+              Text(
+                blocked ? 'Bloklangan'.tr : 'Ruxsat etilgan'.tr,
+                style: AppTypography.caption.copyWith(
+                  fontSize: 12.5,
+                  color: color,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 class _Retry extends StatelessWidget {
   const _Retry({required this.onRetry});
 

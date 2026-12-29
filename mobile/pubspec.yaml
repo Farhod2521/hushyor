@@ -40,6 +40,8 @@ flutter:
   uses-material-design: true
   assets:
     - assets/images/logo.png
+    - assets/images/family.png
+    - assets/avatars/
     - assets/images/onb_home.webp
     - assets/images/onb_school.webp
     - assets/images/onb_request.webp

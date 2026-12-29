@@ -57,8 +57,10 @@ class _ParentShellState extends State<ParentShell> with WidgetsBindingObserver {
 
   bool _onScroll(ScrollNotification n) {
     if (n.metrics.axis != Axis.vertical) return false;
-    // Bosh sahifada tepada to'q panel turadi: u o'tib ketgachgina.
-    final scrolled = n.metrics.pixels > (_index == 0 ? 200 : 6);
+    // Farzand telefonining bosh sahifasida tepada to'q panel turadi: u
+    // o'tib ketgachgina.
+    final navy = _index == 0 && childPhoneLinked.value;
+    final scrolled = n.metrics.pixels > (navy ? 200 : 6);
     if (scrolled != _scrolledTabs.contains(_index)) {
       setState(
         () =>
@@ -134,6 +136,7 @@ class _ParentShellState extends State<ParentShell> with WidgetsBindingObserver {
           child: Scaffold(
             extendBody: true,
             body: SoftBackground(
+              rich: _index == 0 && !childPhoneLinked.value,
               child: Stack(
                 children: [
                   NotificationListener<ScrollNotification>(

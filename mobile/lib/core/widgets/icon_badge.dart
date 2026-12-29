@@ -91,6 +91,7 @@ class PersonAvatar extends StatelessWidget {
     this.size = 48,
     this.tone = BadgeTone.blue,
     this.circle = true,
+    this.filled = false,
     super.key,
   });
 
@@ -98,6 +99,9 @@ class PersonAvatar extends StatelessWidget {
   final double size;
   final BadgeTone tone;
   final bool circle;
+
+  /// To'la rangli fon, oq harf.
+  final bool filled;
 
   /// Har farzandga tartib bo'yicha o'z rangi.
   static BadgeTone toneAt(int i) => const [
@@ -110,22 +114,24 @@ class PersonAvatar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final n = name?.trim() ?? '';
+    final ink = filled ? AppColors.onBrand : tone.ink;
     return Container(
       width: size,
       height: size,
       alignment: Alignment.center,
       decoration: BoxDecoration(
-        color: tone.soft,
+        color: filled ? null : tone.soft,
+        gradient: filled ? tone.gradient : null,
         borderRadius: BorderRadius.circular(circle ? size / 2 : size * 0.3),
       ),
       child: ExcludeSemantics(
         child: n.isEmpty
-            ? Icon(CupertinoIcons.person, color: tone.ink, size: size * 0.5)
+            ? Icon(CupertinoIcons.person, color: ink, size: size * 0.5)
             : Text(
                 n.characters.first.toUpperCase(),
                 textScaler: TextScaler.noScaling,
                 style: AppTypography.h3.copyWith(
-                  color: tone.ink,
+                  color: ink,
                   fontWeight: FontWeight.w700,
                   fontSize: size * 0.42,
                   height: 1,

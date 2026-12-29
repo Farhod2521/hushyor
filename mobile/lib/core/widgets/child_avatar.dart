@@ -9,6 +9,12 @@ const girlAvatars = ['girl_1', 'girl_2', 'girl_3', 'girl_4'];
 
 bool isGirlAvatar(String key) => key.startsWith('girl');
 
+/// 3D rasm (bosh sahifa va farzand sahifasida); kalit noma'lum bo'lsa null.
+String? avatarAsset(String key) =>
+    boyAvatars.contains(key) || girlAvatars.contains(key)
+    ? 'assets/avatars/$key.png'
+    : null;
+
 BadgeTone? avatarTone(String key) => switch (key) {
   'boy_1' => BadgeTone.blue,
   'boy_2' || 'girl_4' => BadgeTone.cyan,

@@ -196,8 +196,10 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      expect(find.text('Hammasi joyida'), findsOneWidget);
-      expect(find.text('3 s 25 daq'), findsOneWidget);
+      expect(find.text('Bugungi holat'), findsOneWidget);
+      // O'lchagichda va farzand kartasida.
+      expect(find.text('3 s 25 daq'), findsNWidgets(2));
+      expect(find.text('Instagram'), findsOneWidget);
       await tester.tap(find.byIcon(CupertinoIcons.bell));
       await tester.pumpAndSettle();
       expect(find.text('Hozircha signal yo‘q'), findsOneWidget);
@@ -205,19 +207,7 @@ void main() {
       await tester.pumpAndSettle();
       // Farzand kartasi: 205 / 240 daqiqa — "Oz qoldi".
       expect(find.text('Oz qoldi'), findsOneWidget);
-      expect(find.text('35 daq qoldi'), findsOneWidget);
-      // Qulflash to'g'ridan-to'g'ri kartadan.
-      await tester.ensureVisible(find.text('Qulflash'));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('Qulflash'));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('30 daqiqa'));
-      await tester.pumpAndSettle();
-      expect(repo.locked, ['c1 30']);
-      ScaffoldMessenger.of(
-        tester.element(find.byType(DashboardPage)),
-      ).removeCurrentSnackBar();
-      await tester.pumpAndSettle();
+      expect(find.text('Yana 35 daq qoldi'), findsOneWidget);
       await tester.scrollUntilVisible(
         find.text('Shohrux Abdukarimov'),
         200,
@@ -229,8 +219,9 @@ void main() {
       // Farzand sahifasi.
       await tester.tap(find.text('Shohrux Abdukarimov'));
       await tester.pumpAndSettle();
-      expect(find.text('35 daq qoldi'), findsOneWidget);
-      expect(find.text('Ijtimoiy tarmoq'), findsOneWidget);
+      expect(find.text('3 soat 25 daqiqa'), findsOneWidget);
+      expect(find.text('85%'), findsOneWidget);
+      expect(find.text('Android 14'), findsOneWidget);
       final detailList = find
           .descendant(
             of: find.byType(ChildDetailPage),
@@ -242,8 +233,8 @@ void main() {
       await tester.drag(detailList, const Offset(0, -150));
       await tester.pumpAndSettle();
       expect(find.text('Ilova 5'), findsNothing);
-      expect(find.textContaining('· Bloklangan'), findsOneWidget);
-      expect(find.byType(CupertinoSwitch), findsNWidgets(4));
+      expect(find.text('Bloklangan'), findsOneWidget);
+      expect(find.text('Ruxsat etilgan'), findsNWidgets(3));
       await tester.tap(more);
       await tester.pumpAndSettle();
       await tester.scrollUntilVisible(
@@ -256,21 +247,38 @@ void main() {
       expect(tester.takeException(), isNull);
 
       // Bo'limlar: Telegram va Sayt.
-      final telegram = find.text('Telegram');
+      final telegram = find.text('Telegram hisobot');
       await tester.scrollUntilVisible(telegram, -200, scrollable: detailList);
       await tester.pumpAndSettle();
       await tester.tap(telegram);
       await tester.pumpAndSettle();
       expect(find.text('Bugun Telegram ishlatilmagan'), findsOneWidget);
-      await tester.tap(find.text('Saytlar'));
+      await tester.tap(find.text('Sayt hisobot'));
       await tester.pumpAndSettle();
       expect(find.text('youtube.com'), findsOneWidget);
       expect(find.text('4 marta · 15 daq · Chrome'), findsOneWidget);
       expect(find.text('10:15'), findsOneWidget);
       expect(tester.takeException(), isNull);
 
+      await tester.scrollUntilVisible(
+        find.text('Ijtimoiy tarmoq'),
+        200,
+        scrollable: detailList,
+      );
+      // Qulflash farzand sahifasidan.
+      await tester.ensureVisible(find.text('Qulflash'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Qulflash'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('30 daqiqa'));
+      await tester.pumpAndSettle();
+      expect(repo.locked, ['c1 30']);
+      ScaffoldMessenger.of(
+        tester.element(find.byType(ChildDetailPage)),
+      ).removeCurrentSnackBar();
+      await tester.pumpAndSettle();
       final location = find.text('Joylashuv');
-      await tester.scrollUntilVisible(location, -200, scrollable: detailList);
+      await tester.scrollUntilVisible(location, 200, scrollable: detailList);
       await tester.pumpAndSettle();
       await tester.tap(location);
       await tester.pumpAndSettle();
@@ -303,7 +311,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Требуют внимания: 1'), findsOneWidget);
     expect(find.text('Без защиты'), findsOneWidget);
-    expect(find.text('Всё в порядке'), findsNothing);
+    expect(find.text('Норма'), findsNothing);
     expect(tester.takeException(), isNull);
     await cubit.close();
   });

@@ -78,7 +78,7 @@ class HomeTopBar extends StatelessWidget {
                 color: onDark ? AppColors.paper : null,
                 shape: BoxShape.circle,
               ),
-              child: PersonAvatar(name: name, size: 44),
+              child: PersonAvatar(name: name, size: 44, filled: !onDark),
             ),
           ),
         ],
